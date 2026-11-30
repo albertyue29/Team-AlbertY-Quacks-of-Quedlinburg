@@ -88,7 +88,7 @@ public class TurnIndicator {
         int width = 260;
         int height = 110;
 
-        // Rounded turn banner on the right sidebar
+
         g.setColor(getActivePlayerColor());
         g.fillRoundRect(x, y, width, height, 36, 36);
 
@@ -103,7 +103,7 @@ public class TurnIndicator {
         int textY = y + ((height - fm.getHeight()) / 2) + fm.getAscent();
         g.drawString(label, textX, textY);
 
-        // Day / Round label in bottom-left of the sidebar
+
         g.setColor(new Color(35, 25, 15));
         g.setFont(new Font("Serif", Font.BOLD, 34));
         g.drawString("Day " + currentRound, 1530, 1020);
