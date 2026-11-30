@@ -12,8 +12,10 @@ public class Player {
 
     public Player(int playerNum) {
         if (playerNum < 1 || playerNum > 4) {
-            throw new IllegalArgumentException("Player number must be 1-4");
+            throw new IllegalArgumentException(
+                    "Player number must be 1-4");
         }
+
         this.playerNum = playerNum;
         this.playerScore = 0;
         this.pot = new Pot();
@@ -43,9 +45,11 @@ public class Player {
         if (color == null || val <= 0 || cost < 0) {
             return false;
         }
+
         if (pot.getCoinsCount() < cost) {
             return false;
         }
+
         pot.setCoinsCount(pot.getCoinsCount() - cost);
         bag.addChip(new IngredientChip(color, val));
         return true;
@@ -57,6 +61,7 @@ public class Player {
 
     public boolean buyGreen(int val) {
         int cost;
+
         if (val == 1) {
             cost = 4;
         } else if (val == 2) {
@@ -66,11 +71,13 @@ public class Player {
         } else {
             return false;
         }
+
         return buyChipWithCost("green", val, cost);
     }
 
     public boolean buyRed(int val) {
         int cost;
+
         if (val == 1) {
             cost = 6;
         } else if (val == 2) {
@@ -80,11 +87,13 @@ public class Player {
         } else {
             return false;
         }
+
         return buyChipWithCost("red", val, cost);
     }
 
     public boolean buyBlue(int val) {
         int cost;
+
         if (val == 1) {
             cost = 5;
         } else if (val == 2) {
@@ -94,6 +103,7 @@ public class Player {
         } else {
             return false;
         }
+
         return buyChipWithCost("blue", val, cost);
     }
 
@@ -101,11 +111,13 @@ public class Player {
         if (val != 1) {
             return false;
         }
+
         return buyChipWithCost("black", 1, 10);
     }
 
     public boolean buyYellow(int val) {
         int cost;
+
         if (val == 1) {
             cost = 8;
         } else if (val == 2) {
@@ -115,6 +127,7 @@ public class Player {
         } else {
             return false;
         }
+
         return buyChipWithCost("yellow", val, cost);
     }
 
@@ -122,16 +135,12 @@ public class Player {
         if (val != 1) {
             return false;
         }
+
         return buyChipWithCost("pink", 1, 12);
     }
 
     public boolean buyDroplet() {
-        if (pot.getRubyCount() < RUBY_ACTION_COST) {
-            return false;
-        }
-        pot.removeRubies(RUBY_ACTION_COST);
-        moveDropForward();
-        return true;
+        return pot.buyDropletAdvance();
     }
 
     public void moveDropForward() {
@@ -139,12 +148,7 @@ public class Player {
     }
 
     public boolean buyFlask() {
-        if (pot.getRubyCount() < RUBY_ACTION_COST || pot.isFlaskFull()) {
-            return false;
-        }
-        pot.removeRubies(RUBY_ACTION_COST);
-        pot.setFlaskFull(true);
-        return true;
+        return pot.buyFlask();
     }
 
     public void resetPots() {
