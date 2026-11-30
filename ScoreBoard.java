@@ -16,7 +16,7 @@ public class Scoreboard {
     private ArrayList<Integer> ratTailPositions;
     private BufferedImage scoreboardImage;
 
-    //  1 = Blue, 2 = Green, 3 = Yellow, 4 = Red
+    //  1 = blue, 2 = green, 3 = yellow, 4 = red
     public Scoreboard() {
         this.turnCount = 1;
         this.blueScore = 0;
@@ -25,7 +25,7 @@ public class Scoreboard {
         this.redScore = 0;
         this.ratTailPositions = new ArrayList<>();
         setRatTailPositions();
-        loadScoreboardImage("/images/scoreboard.png"); // change to image
+        loadScoreboardImage("/images/scoreboard.png");
     }
 
     private void loadScoreboardImage(String resourcePath) {
