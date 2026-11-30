@@ -28,31 +28,26 @@ public class Card {
             return null;
         }
 
-        String[] extensions = {".png", ".jpg", ".jpeg"};
-        for (String ext : extensions) {
-            String resourcePath = "/fortuneCard/" + name + ext;
-            try (InputStream is = Card.class.getResourceAsStream(resourcePath)) {
+        String[] candidatePaths = {
+            "/images/" + name + ".png",
+            "/images/" + name
+        };
+
+        for (String path : candidatePaths) {
+            try (InputStream is = Card.class.getResourceAsStream(path)) {
                 if (is != null) {
                     return ImageIO.read(is);
                 }
             } catch (Exception ignored) {
             }
 
-            File localFile = new File("src/fortuneCard/" + name + ext);
+            File localFile = new File("src" + path);
             if (localFile.exists()) {
                 try {
                     return ImageIO.read(localFile);
                 } catch (Exception ignored) {
                 }
             }
-        }
-
-        try (InputStream exactStream = Card.class.getResourceAsStream("/fortuneCard/" + name)) {
-            if (exactStream != null) {
-                return ImageIO.read(exactStream);
-            }
-        } catch (Exception e) {
-            System.out.println("Exception Error loading card [" + name + "]: " + e.getMessage());
         }
 
         return null;
@@ -87,8 +82,8 @@ public class Card {
         int h;
 
         if (viewing) {
-            w = 420;
-            h = 620;
+            w = 440;
+            h = 640;
             x = (1920 - w) / 2;
             y = (1080 - h) / 2;
         } else {
@@ -109,17 +104,12 @@ public class Card {
             g.setColor(Color.WHITE);
             g.setFont(new Font("SansSerif", Font.BOLD, viewing ? 26 : 16));
             g.drawString(cardName != null ? cardName : "Fortune Card", x + 20, y + (viewing ? 60 : 35));
-
-            if (viewing && description != null && !description.isEmpty()) {
-                g.setFont(new Font("SansSerif", Font.PLAIN, 20));
-                drawWrappedText(g, description, x + 24, y + 120, w - 48, 28);
-            }
         }
 
         if (viewing) {
-            g.setColor(new Color(255, 235, 160));
-            g.setFont(new Font("SansSerif", Font.ITALIC, 22));
-            g.drawString("click to continue", x + (w / 2) - 85, y + h - 24);
+            g.setColor(new Color(255, 240, 175));
+            g.setFont(new Font("SansSerif", Font.BOLD, 24));
+            g.drawString("click to continue", x + (w / 2) - 95, y + h + 36);
         }
     }
 
@@ -131,25 +121,5 @@ public class Card {
             return new Color(30, 65, 125);
         }
         return new Color(55, 45, 40);
-    }
-
-    private void drawWrappedText(Graphics g, String text, int x, int y, int maxWidth, int lineHeight) {
-        String[] words = text.split("\\s+");
-        StringBuilder line = new StringBuilder();
-        int currentY = y;
-
-        for (String word : words) {
-            String candidate = line.length() == 0 ? word : line + " " + word;
-            if (g.getFontMetrics().stringWidth(candidate) > maxWidth && line.length() > 0) {
-                g.drawString(line.toString(), x, currentY);
-                line = new StringBuilder(word);
-                currentY += lineHeight;
-            } else {
-                line = new StringBuilder(candidate);
-            }
-        }
-        if (line.length() > 0) {
-            g.drawString(line.toString(), x, currentY);
-        }
     }
 }
