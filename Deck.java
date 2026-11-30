@@ -14,33 +14,32 @@ public class Deck {
     }
 
     private void initializeCards() {
-        // Purple Fortune Cards
-        fortuneDeck.add(new Card("A Good Start", "Purple", "Choose: Use your rat stone normally OR pass up on 1-3 rat tails and take that many rubies (1-3) instead."));
-        fortuneDeck.add(new Card("An Opportunistic Moment", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Rat Infestation", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Choose Wisely", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("You Only Get To Choose One", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Roll The Die", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Beginner's Bonus", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Rats Are Your Friends", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Wheel And Deal", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Less Is More", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Just In Time", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("The Pot Is Filling Up", "Purple", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Charity", "Purple", "Apply round fortune effect."));
 
-        // Blue Fortune Cards 
-        fortuneDeck.add(new Card("The Pot is Full", "Blue", "Any player who gets to roll the die this round rolls twice."));
-        fortuneDeck.add(new Card("Well Stirred", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Living In Luxury", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("A Second Chance", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Strong Ingredient", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Seasoned Perfectly", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Schadenfreude", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("It's Shining Extra Bright", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Lucky Devil", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Pumpkin Patch Party", "Blue", "Apply round fortune effect."));
-        fortuneDeck.add(new Card("Magic Potion", "Blue", "Apply round fortune effect."));
+        fortuneDeck.add(new Card("A Good Start", "Purple", ""));
+        fortuneDeck.add(new Card("Opportunist Moment", "Purple", ""));
+        fortuneDeck.add(new Card("Rat Infestation", "Purple", ""));
+        fortuneDeck.add(new Card("Choose Wisely", "Purple", ""));
+        fortuneDeck.add(new Card("You Only Get To Choose One", "Purple", ""));
+        fortuneDeck.add(new Card("Roll The Die", "Purple", ""));
+        fortuneDeck.add(new Card("Beginner's Bonus", "Purple", ""));
+        fortuneDeck.add(new Card("Rats Are Your Friends", "Purple", ""));
+        fortuneDeck.add(new Card("Wheel And Deal", "Purple", ""));
+        fortuneDeck.add(new Card("Less Is More", "Purple", ""));
+        fortuneDeck.add(new Card("Just In Time", "Purple", ""));
+        fortuneDeck.add(new Card("The Pot Is Filling Up", "Purple", ""));
+        fortuneDeck.add(new Card("Charity", "Purple", ""));
+
+        fortuneDeck.add(new Card("The Pot Is Full", "Blue", ""));
+        fortuneDeck.add(new Card("Well Stirred", "Blue", ""));
+        fortuneDeck.add(new Card("Living In Luxury", "Blue", ""));
+        fortuneDeck.add(new Card("A Second Chance", "Blue", ""));
+        fortuneDeck.add(new Card("Strong Ingredient", "Blue", ""));
+        fortuneDeck.add(new Card("Seasoned Perfectly", "Blue", ""));
+        fortuneDeck.add(new Card("Schadenfreude", "Blue", ""));
+        fortuneDeck.add(new Card("It's Shining Extra Bright", "Blue", ""));
+        fortuneDeck.add(new Card("Lucky Devil", "Blue", ""));
+        fortuneDeck.add(new Card("Pumpkin Patch Party", "Blue", ""));
+        fortuneDeck.add(new Card("Magic Potion", "Blue", ""));
     }
 
     public void shuffle() {
