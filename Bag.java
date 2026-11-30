@@ -24,6 +24,18 @@ public class Bag {
         }
     }
 
+    public void returnChips(ArrayList<IngredientChip> usedChips) {
+        if (usedChips == null) {
+            return;
+        }
+        for (int i = 0; i < usedChips.size(); i++) {
+            IngredientChip chip = usedChips.get(i);
+            if (chip != null) {
+                chips.add(chip);
+            }
+        }
+    }
+
     public void removeChip(IngredientChip chip) {
         chips.remove(chip);
     }
