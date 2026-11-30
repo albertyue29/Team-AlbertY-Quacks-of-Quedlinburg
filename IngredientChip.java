@@ -57,14 +57,12 @@ public class IngredientChip {
             return;
         }
 
-        // Colored circle with outline
         g.setColor(resolveChipColor());
         g.fillOval(x, y, CHIP_SIZE, CHIP_SIZE);
 
         g.setColor(new Color(35, 25, 20));
         g.drawOval(x, y, CHIP_SIZE, CHIP_SIZE);
 
-        // Centered chip value
         g.setColor(needsLightText() ? Color.WHITE : Color.BLACK);
         g.setFont(new Font("SansSerif", Font.BOLD, 16));
         String label = String.valueOf(val);
