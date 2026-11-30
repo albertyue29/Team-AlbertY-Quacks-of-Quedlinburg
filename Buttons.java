@@ -5,26 +5,26 @@ public class Buttons {
     private int y;
     private String gameState;
 
-    // Start Screen
+    // start screen
     private static final Rectangle START_BUTTON = new Rectangle(760, 720, 400, 110);
     private static final Rectangle HELP_BUTTON = new Rectangle(1830, 15, 75, 75);
 
-    // Round Action buttons
+    // round action buttons
     private static final Rectangle STIR_BUTTON = new Rectangle(1545, 310, 150, 110);
     private static final Rectangle WAIT_BUTTON = new Rectangle(1725, 310, 150, 110);
     private static final Rectangle FINISH_BUTTON = new Rectangle(1545, 450, 150, 110);
     private static final Rectangle FLASK_BUTTON = new Rectangle(1725, 450, 150, 110);
 
-    // Scoring, Dice 
+    // scoringand dice 
     private static final Rectangle ROLL_DICE_BUTTON = new Rectangle(1585, 520, 230, 110);
 
-    // Buying phase 
+    // buying phase 
     private static final Rectangle FINISH_BUYING_BUTTON = new Rectangle(810, 25, 300, 75);
     private static final Rectangle RUBY_OPTION_1 = new Rectangle(1560, 400, 310, 95);
     private static final Rectangle RUBY_OPTION_2 = new Rectangle(1560, 520, 310, 95);
     private static final Rectangle RUBY_OPTION_3 = new Rectangle(1560, 640, 310, 95);
 
-    // End of rounf
+    // end of rounf
     private static final Rectangle NEXT_DAY_BUTTON = new Rectangle(1565, 440, 270, 105);
 
     public Buttons(int x, int y, String gameState) {
