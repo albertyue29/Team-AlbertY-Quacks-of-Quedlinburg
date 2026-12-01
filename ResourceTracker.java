@@ -51,7 +51,7 @@ public class ResourceTracker {
             pot.setRubyCount(rubies);
             pot.setDropletLoc(droplet);
             pot.setFlaskFull(flask);
-            pot.setRatStoneLoc(ratTails);
+            pot.setRatStoneLoc(0); // Reset each round; QuacksPanel.nextRound() recalculates it
             pot.setCoinsCount(0);
         }
     }
