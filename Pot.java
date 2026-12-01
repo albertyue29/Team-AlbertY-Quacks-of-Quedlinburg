@@ -1,3 +1,5 @@
+
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics;
@@ -76,65 +78,65 @@ public class Pot {
         locations.add(new PotLocation(12, 0.715, 0.345, false, 2));
         locations.add(new PotLocation(13, 0.682, 0.255, true, 2));
         locations.add(new PotLocation(14, 0.610, 0.195, false,  3));
-        
+
         locations.add(new PotLocation(15, 0.518, 0.175, false, 3));
         locations.add(new PotLocation(15, 0.425, 0.198, true, 3));
-        
+
         locations.add(new PotLocation(16, 0.352, 0.258, false, 3));
         locations.add(new PotLocation(16, 0.318, 0.348, false, 4));
-        
+
         locations.add(new PotLocation(17, 0.328, 0.442, false,  4));
         locations.add(new PotLocation(17, 0.378, 0.522, true, 4));
-        
+
         locations.add(new PotLocation(18, 0.460, 0.568, false,  4));
         locations.add(new PotLocation(18, 0.555, 0.578, false, 5));
-        
+
         locations.add(new PotLocation(19, 0.652, 0.545, false,  5));
         locations.add(new PotLocation(19, 0.735, 0.475, true, 5));
-        
+
         locations.add(new PotLocation(20, 0.780, 0.380, false, 5));
         locations.add(new PotLocation(20, 0.784, 0.282, false,  6));
-        
+
         locations.add(new PotLocation(21, 0.742, 0.196, false, 6));
         locations.add(new PotLocation(21, 0.662, 0.136, true,  6));
-        
+
         locations.add(new PotLocation(22, 0.562, 0.112, false, 7));
         locations.add(new PotLocation(22, 0.458, 0.118, true,  7));
-        
+
         locations.add(new PotLocation(23, 0.362, 0.162, false, 7));
         locations.add(new PotLocation(23, 0.292, 0.238, false, 8));
-        
+
         locations.add(new PotLocation(24, 0.262, 0.332, false,  8));
-        locations.add(new PotLocation(24, 0.272, 0.432, true,  8));
-        
-        locations.add(new PotLocation(25, 0.318, 0.526, false, 9));
-        locations.add(new PotLocation(25, 0.352, 0.258, true, 9));
-        
-        locations.add(new PotLocation(26, 0.318, 0.348, false, 9));
-        locations.add(new PotLocation(26, 0.328, 0.442, false,  10));
-        
-        locations.add(new PotLocation(27, 0.378, 0.522, false, 10));
-        locations.add(new PotLocation(27, 0.460, 0.568, true,  10));
-        
-        locations.add(new PotLocation(28, 0.555, 0.578, false, 11));
-        locations.add(new PotLocation(28, 0.652, 0.545, true, 11));
-        
-        locations.add(new PotLocation(29, 0.735, 0.475, false, 11));
-        locations.add(new PotLocation(29, 0.780, 0.380, true,  12));
-        
-        locations.add(new PotLocation(30, 0.784, 0.282, false, 12));
-        locations.add(new PotLocation(30, 0.742, 0.196, true, 12));
-        
-        locations.add(new PotLocation(31, 0.662, 0.136, false, 12));
-        locations.add(new PotLocation(31, 0.562, 0.112, false, 13));
-        
-        locations.add(new PotLocation(32, 0.458, 0.118, false, 13));
-        locations.add(new PotLocation(32, 0.362, 0.162, true, 13));
-        
-        locations.add(new PotLocation(33, 0.318, 0.526, false, 14));
-        locations.add(new PotLocation(33, 0.318, 0.400, true, 14));
-        
-        locations.add(new PotLocation(35, 0.800, 0.250, false, 15));
+        locations.add(new PotLocation(24, 0.535, 0.083, true,  8));
+
+        locations.add(new PotLocation(25, 0.425, 0.118, false, 9));
+        locations.add(new PotLocation(25, 0.325, 0.185, true, 9));
+
+        locations.add(new PotLocation(26, 0.268, 0.275, false, 9));
+        locations.add(new PotLocation(26, 0.242, 0.335, false,  10));
+
+        locations.add(new PotLocation(27, 0.242, 0.362, false, 10));
+        locations.add(new PotLocation(27, 0.254, 0.390, true,  10));
+
+        locations.add(new PotLocation(28, 0.282, 0.485, false, 11));
+        locations.add(new PotLocation(28, 0.328, 0.578, true, 11));
+
+        locations.add(new PotLocation(29, 0.392, 0.658, false, 11));
+        locations.add(new PotLocation(29, 0.452, 0.702, true,  12));
+
+        locations.add(new PotLocation(30, 0.482, 0.720, false, 12));
+        locations.add(new PotLocation(30, 0.514, 0.737, true, 12));
+
+        locations.add(new PotLocation(31, 0.618, 0.715, false, 12));
+        locations.add(new PotLocation(31, 0.705, 0.655, false, 13));
+
+        locations.add(new PotLocation(32, 0.768, 0.568, false, 13));
+        locations.add(new PotLocation(32, 0.802, 0.465, true, 13));
+
+        locations.add(new PotLocation(33, 0.812, 0.442, false, 14));
+        locations.add(new PotLocation(33, 0.815, 0.418, true, 14));
+
+        locations.add(new PotLocation(35, 0.832, 0.325, false, 15));
     }
 
     private void loadPotImages() {
@@ -245,23 +247,20 @@ public class Pot {
         return total;
     }
 
-    /** Space index where the last placed ingredient chip sits (0 if no chips). */
+    // 1. Update where the last placed chip sits
     public int getLastChipLocationIndex() {
         if (chipsInPot.isEmpty()) {
-            return 0;
+            return clampSpaceIndex(dropletLoc + ratStoneLoc);
         }
-
-        return clampSpaceIndex(dropletLoc + getTotalChipValue());
+        return clampSpaceIndex(dropletLoc + ratStoneLoc + getTotalChipValue());
     }
 
-    /** Space index immediately AFTER the last placed ingredient chip (0 if no chips). */
+    // 2. Update the scoring/coin space immediately AFTER the last chip
     public int getFinalChipLocationIndex() {
         if (chipsInPot.isEmpty()) {
-            return 0;
+            return clampSpaceIndex(dropletLoc + ratStoneLoc);
         }
-
-        return clampSpaceIndex(
-                dropletLoc + getTotalChipValue() + 1);
+        return clampSpaceIndex(dropletLoc + ratStoneLoc + getTotalChipValue() + 1);
     }
 
     public int getCurrentPotPosition() {
@@ -527,7 +526,24 @@ public class Pot {
                     24, 24);
         }
 
-        int runningPos = dropletLoc;
+        int runningPos = dropletLoc + ratStoneLoc;
+
+        // Optional: Draw visual indicators for Droplet (blue) and Rat Stone (gray)
+        PotLocation dropLocObj = getLocationAt(dropletLoc);
+        if (dropLocObj != null) {
+            Point dp = dropLocObj.toScreenPoint(imgRect.x, imgRect.y, imgRect.width, imgRect.height);
+            g.setColor(new Color(40, 140, 230));
+            g.fillOval(dp.x - 14, dp.y - 14, 28, 28);
+        }
+
+        if (ratStoneLoc > 0) {
+            PotLocation ratLocObj = getLocationAt(dropletLoc + ratStoneLoc);
+            if (ratLocObj != null) {
+                Point rp = ratLocObj.toScreenPoint(imgRect.x, imgRect.y, imgRect.width, imgRect.height);
+                g.setColor(new Color(110, 105, 100));
+                g.fillOval(rp.x - 14, rp.y - 14, 28, 28);
+            }
+        }
 
         for (IngredientChip chip : chipsInPot) {
             runningPos += chip.getVal();
@@ -573,4 +589,9 @@ public class Pot {
 
         g.fillOval(potX, potY, potDiameter, potDiameter);
     }
+
+
+
+
+
 }
