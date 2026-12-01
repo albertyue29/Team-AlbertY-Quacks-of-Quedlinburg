@@ -90,7 +90,7 @@ public class Card {
             w = 210;
             h = 310;
             x = 1560;
-            y = 140;
+            y =900-h;
         }
 
         if (image != null) {
