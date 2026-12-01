@@ -193,6 +193,26 @@ public class BoardRenderer {
         d2.dispose();
     }
 
+    public void drawRatStoneMarker(Graphics2D g2, int cx, int cy, Color circleColor, double scale) {
+        Graphics2D r2 = (Graphics2D) g2.create();
+        r2.translate(cx, cy);
+        r2.scale(scale, scale);
+
+        r2.setColor(new Color(85, 80, 75));
+        r2.fillOval(-16, -16, 32, 32);
+
+        r2.setColor(circleColor);
+        r2.setStroke(new BasicStroke(2.6f));
+        r2.drawOval(-16, -16, 32, 32);
+
+        r2.setColor(Color.WHITE);
+        r2.setFont(new Font("SansSerif", Font.BOLD, 16));
+        r2.drawString("R", -6, 6);
+
+        r2.dispose();
+    }
+
+
     public void drawPillButton(Graphics g, int x, int y, int w, int h, String label) {
         g.setColor(new Color(235, 185, 55));
         g.fillRoundRect(x, y, w, h, 35, 35);
@@ -232,6 +252,12 @@ public class BoardRenderer {
             double markerScale = 1.0 + Math.min(droplets, 8) * 0.03;
             drawDropletShapeMarker(g2, spot.x, spot.y, accent, markerScale);
 
+            int ratTails = Math.max(0, pot.getRatStoneLoc());
+            if (ratTails > 0) {
+                Point ratSpot = getCenteredDropletPoint(pot, i + 1, b, droplets + ratTails);
+                drawRatStoneMarker(g2, ratSpot.x, ratSpot.y, accent, markerScale);
+            }
+
             String statusText = formatPlayerStatusSummary(players, gameState, activePlayer, playerFinishedRound, i + 1);
             g2.setColor(new Color(24, 20, 18, 225));
             g2.fillRoundRect(b[0] + 12, b[1] + b[3] - 46, b[2] - 24, 36, 14, 14);
@@ -265,11 +291,16 @@ public class BoardRenderer {
             stateTag = "WAITING";
         }
         int droplets = tracker.getDroplets(players, playerNum);
+        int ratTails = pot.getRatStoneLoc();
         int finalPos = tracker.getFinalChipPotPosition(pot);
-        int displayPos = (finalPos > 0) ? finalPos : droplets;
+        int displayPos = (finalPos > 0) ? finalPos : (droplets + ratTails);
         int bombs = tracker.getCherryBombTotal(pot);
         int rubies = tracker.getRubies(players, playerNum);
-        return "[" + stateTag + "] Pos:" + displayPos + " | Bombs:" + bombs + " | Droplet:" + droplets + " | Rubies:" + rubies;
+        return "[" + stateTag + "] Pos:" + displayPos
+                + " | Bombs:" + bombs
+                + " | Droplet:" + droplets
+                + " | Rats:" + ratTails
+                + " | Rubies:" + rubies;
     }
 
     public void drawScoreboardScreen(
