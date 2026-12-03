@@ -1,5 +1,3 @@
-
-
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics;
@@ -32,11 +30,20 @@ public class Pot {
     private boolean finished;
     private boolean activeTurn;
 
+    private boolean doubleNextChipDistance;
+    private int bonusMovementSteps;
+    private boolean ghostWatchActive;
+    private int ghostWatchChipsRemaining;
+    private boolean ghostExplosionTriggered;
+
+    private int explosionLimit = EXPLOSION_LIMIT;
+    private int orangeBonusSteps = 0;
+
     public Pot(String playerColor) {
         this.playerColor =
                 (playerColor == null || playerColor.trim().isEmpty())
-                ? "blue"
-                : playerColor.trim().toLowerCase();
+                        ? "blue"
+                        : playerColor.trim().toLowerCase();
 
         this.chipsInPot = new ArrayList<>();
         this.locations = new ArrayList<>();
@@ -52,6 +59,12 @@ public class Pot {
         this.finished = false;
         this.activeTurn = false;
 
+        this.doubleNextChipDistance = false;
+        this.bonusMovementSteps = 0;
+        this.ghostWatchActive = false;
+        this.ghostWatchChipsRemaining = 0;
+        this.ghostExplosionTriggered = false;
+
         initializeLocations();
         loadPotImages();
     }
@@ -62,86 +75,83 @@ public class Pot {
 
     private void initializeLocations() {
         locations.clear();
-        // (spaceIndex, x, y, hasRuby, victoryPoints)
-        locations.add(new PotLocation(0,  0.493, 0.380, false, 0));
-        locations.add(new PotLocation(1,  0.572, 0.410, false, 0));
-        locations.add(new PotLocation(2,  0.626, 0.352, false, 0));
-        locations.add(new PotLocation(3,  0.595, 0.285, false, 0));
-        locations.add(new PotLocation(4,  0.515, 0.265, false,  0));
-        locations.add(new PotLocation(5,  0.430, 0.300, true, 0));
-        locations.add(new PotLocation(6,  0.377, 0.370, false, 1));
-        locations.add(new PotLocation(7,  0.405, 0.455, false, 1));
-        locations.add(new PotLocation(8,  0.475, 0.505, false, 1));
-        locations.add(new PotLocation(9,  0.558, 0.512, true, 1));
-        locations.add(new PotLocation(10, 0.628, 0.499, false, 2));
-        locations.add(new PotLocation(11, 0.692, 0.435, false, 2));
-        locations.add(new PotLocation(12, 0.715, 0.345, false, 2));
-        locations.add(new PotLocation(13, 0.682, 0.255, true, 2));
-        locations.add(new PotLocation(14, 0.610, 0.195, false,  3));
+        locations.add(new PotLocation(0,  0.496, 0.385, false, 0));
+        locations.add(new PotLocation(1,  0.572, 0.416, false, 0));
+        locations.add(new PotLocation(2,  0.634, 0.357, false, 0));
+        locations.add(new PotLocation(3,  0.583, 0.283, false, 0));
+        locations.add(new PotLocation(4,  0.504, 0.271, false, 0));
+        locations.add(new PotLocation(5,  0.424, 0.301, true,  0));
+        locations.add(new PotLocation(6,  0.373, 0.369, false, 1));
+        locations.add(new PotLocation(7,  0.397, 0.443, false, 1));
+        locations.add(new PotLocation(8,  0.462, 0.506, false, 1));
+        locations.add(new PotLocation(9,  0.549, 0.523, true,  1));
+        locations.add(new PotLocation(10, 0.636, 0.492, false, 2));
+        locations.add(new PotLocation(11, 0.703, 0.443, false, 2));
+        locations.add(new PotLocation(12, 0.736, 0.365, false, 2));
+        locations.add(new PotLocation(13, 0.717, 0.273, true,  2));
+        locations.add(new PotLocation(14, 0.656, 0.209, false, 3));
 
-        locations.add(new PotLocation(15, 0.518, 0.175, false, 3));
-        locations.add(new PotLocation(15, 0.425, 0.198, true, 3));
+        locations.add(new PotLocation(15, 0.574, 0.180, false, 3));
+        locations.add(new PotLocation(15, 0.487, 0.176, true,  3));
 
-        locations.add(new PotLocation(16, 0.352, 0.258, false, 3));
-        locations.add(new PotLocation(16, 0.318, 0.348, false, 4));
+        locations.add(new PotLocation(16, 0.409, 0.201, false, 3));
+        locations.add(new PotLocation(16, 0.335, 0.246, false, 4));
 
-        locations.add(new PotLocation(17, 0.328, 0.442, false,  4));
-        locations.add(new PotLocation(17, 0.378, 0.522, true, 4));
+        locations.add(new PotLocation(17, 0.288, 0.313, false, 4));
+        locations.add(new PotLocation(17, 0.272, 0.389, true,  4));
 
-        locations.add(new PotLocation(18, 0.460, 0.568, false,  4));
-        locations.add(new PotLocation(18, 0.555, 0.578, false, 5));
+        locations.add(new PotLocation(18, 0.297, 0.486, false, 4));
+        locations.add(new PotLocation(18, 0.357, 0.553, false, 5));
 
-        locations.add(new PotLocation(19, 0.652, 0.545, false,  5));
-        locations.add(new PotLocation(19, 0.735, 0.475, true, 5));
+        locations.add(new PotLocation(19, 0.433, 0.588, false, 5));
+        locations.add(new PotLocation(19, 0.511, 0.615, true,  5));
 
-        locations.add(new PotLocation(20, 0.780, 0.380, false, 5));
-        locations.add(new PotLocation(20, 0.784, 0.282, false,  6));
+        locations.add(new PotLocation(20, 0.614, 0.598, false, 5));
+        locations.add(new PotLocation(20, 0.694, 0.574, false, 6));
 
-        locations.add(new PotLocation(21, 0.742, 0.196, false, 6));
-        locations.add(new PotLocation(21, 0.662, 0.136, true,  6));
+        locations.add(new PotLocation(21, 0.760, 0.518, false, 6));
+        locations.add(new PotLocation(21, 0.808, 0.441, true,  6));
 
-        locations.add(new PotLocation(22, 0.562, 0.112, false, 7));
-        locations.add(new PotLocation(22, 0.458, 0.118, true,  7));
+        locations.add(new PotLocation(22, 0.832, 0.342, false, 7));
+        locations.add(new PotLocation(22, 0.821, 0.262, true,  7));
 
-        locations.add(new PotLocation(23, 0.362, 0.162, false, 7));
-        locations.add(new PotLocation(23, 0.292, 0.238, false, 8));
+        locations.add(new PotLocation(23, 0.781, 0.188, false, 7));
+        locations.add(new PotLocation(23, 0.714, 0.123, false, 8));
 
-        locations.add(new PotLocation(24, 0.262, 0.332, false,  8));
-        locations.add(new PotLocation(24, 0.535, 0.083, true,  8));
+        locations.add(new PotLocation(24, 0.630, 0.094, false, 8));
+        locations.add(new PotLocation(24, 0.547, 0.086, true,  8));
 
-        locations.add(new PotLocation(25, 0.425, 0.118, false, 9));
-        locations.add(new PotLocation(25, 0.325, 0.185, true, 9));
+        locations.add(new PotLocation(25, 0.457, 0.094, false, 9));
+        locations.add(new PotLocation(25, 0.297, 0.158, true,  9));
 
-        locations.add(new PotLocation(26, 0.268, 0.275, false, 9));
-        locations.add(new PotLocation(26, 0.242, 0.335, false,  10));
+        locations.add(new PotLocation(26, 0.232, 0.211, false, 9));
+        locations.add(new PotLocation(26, 0.196, 0.275, false, 10));
 
-        locations.add(new PotLocation(27, 0.242, 0.362, false, 10));
-        locations.add(new PotLocation(27, 0.254, 0.390, true,  10));
+        locations.add(new PotLocation(27, 0.179, 0.371, false, 10));
+        locations.add(new PotLocation(27, 0.185, 0.459, true,  10));
 
-        locations.add(new PotLocation(28, 0.282, 0.485, false, 11));
-        locations.add(new PotLocation(28, 0.328, 0.578, true, 11));
+        locations.add(new PotLocation(28, 0.212, 0.541, false, 11));
+        locations.add(new PotLocation(28, 0.264, 0.619, true,  11));
 
-        locations.add(new PotLocation(29, 0.392, 0.658, false, 11));
-        locations.add(new PotLocation(29, 0.452, 0.702, true,  12));
+        locations.add(new PotLocation(29, 0.337, 0.656, false, 11));
+        locations.add(new PotLocation(29, 0.420, 0.695, true,  12));
 
-        locations.add(new PotLocation(30, 0.482, 0.720, false, 12));
-        locations.add(new PotLocation(30, 0.514, 0.737, true, 12));
+        locations.add(new PotLocation(30, 0.514, 0.717, false, 12));
+        locations.add(new PotLocation(30, 0.603, 0.705, true,  12));
 
-        locations.add(new PotLocation(31, 0.618, 0.715, false, 12));
-        locations.add(new PotLocation(31, 0.705, 0.655, false, 13));
+        locations.add(new PotLocation(31, 0.690, 0.676, false, 12));
+        locations.add(new PotLocation(31, 0.764, 0.627, false, 13));
 
-        locations.add(new PotLocation(32, 0.768, 0.568, false, 13));
-        locations.add(new PotLocation(32, 0.802, 0.465, true, 13));
+        locations.add(new PotLocation(32, 0.842, 0.570, false, 13));
+        locations.add(new PotLocation(32, 0.877, 0.482, true,  13));
 
-        locations.add(new PotLocation(33, 0.812, 0.442, false, 14));
-        locations.add(new PotLocation(33, 0.815, 0.418, true, 14));
-
-        locations.add(new PotLocation(35, 0.832, 0.325, false, 15));
+        locations.add(new PotLocation(33, 0.900, 0.396, false, 14));
+        locations.add(new PotLocation(33, 0.888, 0.260, true,  14));
     }
 
     private void loadPotImages() {
         String[] statuses = {
-            "active", "inactive", "finished", "exploded"
+                "active", "inactive", "finished", "exploded"
         };
         String[] extensions = {".png", ".jpg", ".jpeg"};
 
@@ -224,13 +234,15 @@ public class Pot {
 
     public int getTotalChipValue() {
         int sum = 0;
-
+        boolean nextDoubled = false;
         for (IngredientChip chip : chipsInPot) {
             if (chip != null) {
-                sum += chip.getVal();
+                int orangeBonus = "orange".equalsIgnoreCase(chip.getColor()) ? orangeBonusSteps : 0;
+                int move = chip.getVal() + (nextDoubled ? chip.getVal() : 0) + orangeBonus;
+                sum += move;
+                nextDoubled = "yellow".equalsIgnoreCase(chip.getColor());
             }
         }
-
         return sum;
     }
 
@@ -247,20 +259,18 @@ public class Pot {
         return total;
     }
 
-    // 1. Update where the last placed chip sits
     public int getLastChipLocationIndex() {
         if (chipsInPot.isEmpty()) {
-            return clampSpaceIndex(dropletLoc + ratStoneLoc);
+            return clampSpaceIndex(dropletLoc + ratStoneLoc + bonusMovementSteps);
         }
-        return clampSpaceIndex(dropletLoc + ratStoneLoc + getTotalChipValue());
+        return clampSpaceIndex(dropletLoc + ratStoneLoc + getTotalChipValue() + bonusMovementSteps);
     }
 
-    // 2. Update the scoring/coin space immediately AFTER the last chip
     public int getFinalChipLocationIndex() {
         if (chipsInPot.isEmpty()) {
-            return clampSpaceIndex(dropletLoc + ratStoneLoc);
+            return clampSpaceIndex(dropletLoc + ratStoneLoc + bonusMovementSteps);
         }
-        return clampSpaceIndex(dropletLoc + ratStoneLoc + getTotalChipValue() + 1);
+        return clampSpaceIndex(dropletLoc + ratStoneLoc + getTotalChipValue() + bonusMovementSteps + 1);
     }
 
     public int getCurrentPotPosition() {
@@ -268,45 +278,102 @@ public class Pot {
     }
 
     public void addChip(IngredientChip chip) {
-        if (chip == null) {
-            return;
-        }
-
+        if (chip == null) return;
         chipsInPot.add(chip);
         lastDrawnChip = chip;
-
-        if (getWhiteChipTotal() > EXPLOSION_LIMIT) {
+        if (getWhiteChipTotal() > explosionLimit) {
             exploded = true;
         }
     }
 
-    public IngredientChip useFlaskOnLastChip() {
-        if (!hasFlask || lastDrawnChip == null
-                || chipsInPot.isEmpty()) {
-            return null;
+    public String placeChipWithBookEffects(IngredientChip chip) {
+        if (chip == null) {
+            return "";
         }
 
-        IngredientChip removed =
-                chipsInPot.remove(chipsInPot.size() - 1);
+        boolean wasExplodedBefore = exploded;
+        StringBuilder details = new StringBuilder();
 
+        int chipVal = Math.max(0, chip.getVal());
+        if (doubleNextChipDistance) {
+            bonusMovementSteps += chipVal;
+            doubleNextChipDistance = false;
+            details.append(" [Mandrake 2x -> +").append(chipVal).append(" extra steps]");
+        }
+
+        addChip(chip);
+
+        boolean explodedNow = !wasExplodedBefore && exploded;
+        if (explodedNow && ghostWatchActive && ghostWatchChipsRemaining > 0) {
+            ghostExplosionTriggered = true;
+            ghostWatchActive = false;
+            ghostWatchChipsRemaining = 0;
+            details.append(" [Ghost's Breath triggered: VP + coins in evaluation, no die roll!]");
+        } else if (!exploded && ghostWatchActive && ghostWatchChipsRemaining > 0) {
+            ghostWatchChipsRemaining--;
+            if (ghostWatchChipsRemaining <= 0) {
+                ghostWatchActive = false;
+            }
+        }
+
+        String color = (chip.getColor() != null) ? chip.getColor().trim().toLowerCase() : "";
+        if ("yellow".equals(color)) {
+            doubleNextChipDistance = true;
+            details.append(" [Next chip moves 2x]");
+        } else if ("pink".equals(color) || "purple".equals(color)) {
+            int watchWindow = Math.max(1, chip.getVal());
+            ghostWatchActive = true;
+            ghostWatchChipsRemaining = watchWindow;
+            ghostExplosionTriggered = false;
+            details.append(" [Ghost watch: ").append(watchWindow).append(" chip(s)]");
+        }
+
+        return details.toString();
+    }
+
+    public boolean isDoubleNextChipDistance() {
+        return doubleNextChipDistance;
+    }
+
+    public int getBonusMovementSteps() {
+        return bonusMovementSteps;
+    }
+
+    public boolean isGhostWatchActive() {
+        return ghostWatchActive;
+    }
+
+    public int getGhostWatchChipsRemaining() {
+        return ghostWatchChipsRemaining;
+    }
+
+    public boolean hasGhostExplosionTriggered() {
+        return ghostExplosionTriggered;
+    }
+
+    public IngredientChip useFlaskOnLastChip() {
+        if (!hasFlask || lastDrawnChip == null || chipsInPot.isEmpty()) return null;
+        IngredientChip removed = chipsInPot.remove(chipsInPot.size() - 1);
         hasFlask = false;
-        exploded = getWhiteChipTotal() > EXPLOSION_LIMIT;
-
-        lastDrawnChip = chipsInPot.isEmpty()
-                ? null
-                : chipsInPot.get(chipsInPot.size() - 1);
-
+        exploded = getWhiteChipTotal() > explosionLimit;
+        lastDrawnChip = chipsInPot.isEmpty() ? null : chipsInPot.get(chipsInPot.size() - 1);
         return removed;
     }
 
- 
     public void resetRoundPot() {
         chipsInPot.clear();
         lastDrawnChip = null;
         exploded = false;
         finished = false;
-
         coinsCount = 0;
+
+        doubleNextChipDistance = false;
+        bonusMovementSteps = 0;
+        ghostWatchActive = false;
+        ghostWatchChipsRemaining = 0;
+        ghostExplosionTriggered = false;
+
+        setRoundModifiers(EXPLOSION_LIMIT, 0);
     }
 
     public void resetPots() {
@@ -343,7 +410,6 @@ public class Pot {
         return dropletLoc < locations.size() - 1;
     }
 
-    /** Atomically charges and advances; never charges if the droplet is at its cap. */
     public boolean buyDropletAdvance() {
         if (rubyCount < 2 || !canAdvanceDroplet()) {
             return false;
@@ -528,7 +594,6 @@ public class Pot {
 
         int runningPos = dropletLoc + ratStoneLoc;
 
-        // Optional: Draw visual indicators for Droplet (blue) and Rat Stone (gray)
         PotLocation dropLocObj = getLocationAt(dropletLoc);
         if (dropLocObj != null) {
             Point dp = dropLocObj.toScreenPoint(imgRect.x, imgRect.y, imgRect.width, imgRect.height);
@@ -545,8 +610,12 @@ public class Pot {
             }
         }
 
+        boolean nextDoubled = false;
         for (IngredientChip chip : chipsInPot) {
-            runningPos += chip.getVal();
+            int orangeBonus = "orange".equalsIgnoreCase(chip.getColor()) ? orangeBonusSteps : 0;
+            int move = chip.getVal() + (nextDoubled ? chip.getVal() : 0) + orangeBonus;
+            runningPos += move;
+            nextDoubled = "yellow".equalsIgnoreCase(chip.getColor());
 
             PotLocation loc = getLocationAt(runningPos);
             if (loc != null) {
@@ -590,8 +659,22 @@ public class Pot {
         g.fillOval(potX, potY, potDiameter, potDiameter);
     }
 
+    public void setRoundModifiers(int explosionLimit, int orangeBonusSteps) {
+        this.explosionLimit = explosionLimit;
+        this.orangeBonusSteps = orangeBonusSteps;
+    }
 
+    public int getExplosionLimit() {
+        return explosionLimit;
+    }
 
+    public int getOrangeBonusSteps() {
+        return orangeBonusSteps;
+    }
 
-
+    public int getEffectiveChipSteps(IngredientChip chip) {
+        if (chip == null) return 0;
+        int bonus = "orange".equalsIgnoreCase(chip.getColor()) ? orangeBonusSteps : 0;
+        return chip.getVal() + bonus;
+    }
 }
