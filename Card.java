@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import javax.imageio.ImageIO;
 
 public class Card {
@@ -37,14 +38,34 @@ public class Card {
         }
     }
 
+    public static class DieRollEntry {
+        public final int playerIndex;
+        public final int dieFace;
+        public final String iconKey;
+        public final String summary;
+
+        public DieRollEntry(int playerIndex, int dieFace, String iconKey, String summary) {
+            this.playerIndex = playerIndex;
+            this.dieFace = dieFace;
+            this.iconKey = iconKey;
+            this.summary = summary;
+        }
+    }
+
     private String cardName;
     private String description;
     private String color;
     private BufferedImage image;
 
     private final ArrayList<String> lastStartActionLog = new ArrayList<String>();
+    private final ArrayList<DieRollEntry> lastDieRolls = new ArrayList<DieRollEntry>();
     private final ArrayList<PreRoundChoice> pendingPreRoundChoices = new ArrayList<PreRoundChoice>();
     private int currentChoiceIdx = 0;
+
+    private final ArrayList<PreRoundChoice> pendingEndRoundChoices = new ArrayList<PreRoundChoice>();
+    private int currentEndChoiceIdx = 0;
+
+    private final Random rng = new Random();
 
     public Card(String name, String color, String description) {
         this.cardName = name;
@@ -111,8 +132,12 @@ public class Card {
         return lastStartActionLog;
     }
 
+    public ArrayList<DieRollEntry> getLastDieRolls() {
+        return lastDieRolls;
+    }
+
     public boolean hasPreRoundActionSummary() {
-        return !lastStartActionLog.isEmpty();
+        return !lastStartActionLog.isEmpty() || !lastDieRolls.isEmpty();
     }
 
     public boolean hasPendingPreRoundChoices() {
@@ -122,6 +147,41 @@ public class Card {
     public PreRoundChoice getCurrentPreRoundChoice() {
         if (!hasPendingPreRoundChoices()) return null;
         return pendingPreRoundChoices.get(currentChoiceIdx);
+    }
+
+    public boolean hasPendingEndRoundChoices() {
+        return currentEndChoiceIdx < pendingEndRoundChoices.size();
+    }
+
+    public PreRoundChoice getCurrentEndRoundChoice() {
+        if (!hasPendingEndRoundChoices()) return null;
+        return pendingEndRoundChoices.get(currentEndChoiceIdx);
+    }
+
+    public String applyEndRoundChoice(int choiceSlot, Player[] players, Scoreboard scoreboard) {
+        PreRoundChoice choice = getCurrentEndRoundChoice();
+        if (choice == null) return "";
+        currentEndChoiceIdx++;
+
+        if (players == null || choice.playerIndex < 0 || choice.playerIndex >= players.length) {
+            return "";
+        }
+        Player p = players[choice.playerIndex];
+        if (p == null) return "";
+
+        if ("lucky devil".equals(choice.cardKey)) {
+            if (choiceSlot == 1) {
+                p.addPoints(2);
+                if (scoreboard != null) {
+                    scoreboard.addPoints(choice.playerIndex + 1, 2);
+                }
+                return "P" + (choice.playerIndex + 1) + " (Lucky Devil): Chose +2 VP.";
+            } else if (p.getBag() != null) {
+                p.getBag().addChip(new IngredientChip("black", 1));
+                return "P" + (choice.playerIndex + 1) + " (Lucky Devil): Chose +1 Black (1) chip.";
+            }
+        }
+        return "";
     }
 
     public String applyPreRoundChoice(int choiceSlot, Player[] players, Scoreboard scoreboard) {
@@ -198,6 +258,58 @@ public class Card {
             lastStartActionLog.add(resultLine);
         }
         return resultLine;
+    }
+
+    private DieRollEntry rollBonusDieForPlayer(int playerIndex, Player p, Scoreboard scoreboard) {
+        int roll = rng.nextInt(6) + 1;
+        Pot pot = p.getPot();
+        Bag bag = p.getBag();
+        String outcome;
+        String iconKey;
+
+        if (roll == 1) {
+            p.addPoints(1);
+            if (scoreboard != null) {
+                scoreboard.addPoints(playerIndex + 1, 1);
+            }
+            outcome = "+1 Victory Point";
+            iconKey = "dice_1";
+        } else if (roll == 2) {
+            p.addPoints(2);
+            if (scoreboard != null) {
+                scoreboard.addPoints(playerIndex + 1, 2);
+            }
+            outcome = "+2 Victory Points";
+            iconKey = "dice_2";
+        } else if (roll == 3) {
+            if (pot != null) {
+                pot.moveDropletForward(1);
+            }
+            outcome = "Droplet +1 space";
+            iconKey = "dice_droplet";
+        } else if (roll == 4) {
+            if (bag != null) {
+                bag.addChip(new IngredientChip("orange", 1));
+            }
+            outcome = "+1 Pumpkin (Orange 1) chip";
+            iconKey = "dice_pumpkin";
+        } else if (roll == 5) {
+            if (pot != null) {
+                pot.addRubies(1);
+            }
+            outcome = "+1 Ruby";
+            iconKey = "dice_ruby";
+        } else {
+            p.addPoints(1);
+            if (scoreboard != null) {
+                scoreboard.addPoints(playerIndex + 1, 1);
+            }
+            outcome = "+1 Victory Point";
+            iconKey = "dice_1";
+        }
+
+        String summary = "P" + (playerIndex + 1) + ": Rolled " + roll + " -> " + outcome + ".";
+        return new DieRollEntry(playerIndex, roll, iconKey, summary);
     }
 
     public void cardAction(Player player) {
@@ -362,6 +474,7 @@ public class Card {
 
     public void applyStartOfRound(Player[] players, Scoreboard scoreboard) {
         lastStartActionLog.clear();
+        lastDieRolls.clear();
         pendingPreRoundChoices.clear();
         currentChoiceIdx = 0;
 
@@ -379,6 +492,16 @@ public class Card {
             lastStartActionLog.add("Explosion limit set to 9 white chip points for all players.");
         } else if (k.equals("pumpkin patch party")) {
             lastStartActionLog.add("All orange chips gain +1 movement step this round.");
+        }
+
+        if (k.equals("roll the die")) {
+            for (int i = 0; i < players.length; i++) {
+                if (players[i] == null) continue;
+                DieRollEntry entry = rollBonusDieForPlayer(i, players[i], scoreboard);
+                lastDieRolls.add(entry);
+                lastStartActionLog.add(entry.summary);
+            }
+            return;
         }
 
         if (k.equals("rat infestation")) {
@@ -499,12 +622,15 @@ public class Card {
             return;
         }
 
-        if (!k.equals("seasoned perfectly") && !k.equals("magic potion") && !k.equals("roll the die")) {
+        if (!k.equals("seasoned perfectly") && !k.equals("magic potion")) {
             applyGroupCardAction(players, scoreboard);
         }
     }
 
     public void applyEndOfRound(Player[] players, Scoreboard scoreboard) {
+        pendingEndRoundChoices.clear();
+        currentEndChoiceIdx = 0;
+
         if (players == null || cardName == null) return;
         String k = cardName.trim().toLowerCase();
 
@@ -520,8 +646,15 @@ public class Card {
             } else if (k.equals("magic potion")) {
                 pot.setFlaskFull(true);
             } else if (k.equals("lucky devil") && !pot.potExploded() && pot.getFinalChipLocationIndex() >= 20) {
-                p.addPoints(2);
-                if (scoreboard != null) scoreboard.addPoints(i + 1, 2);
+                pendingEndRoundChoices.add(new PreRoundChoice(
+                        i,
+                        "lucky devil",
+                        "P" + (i + 1) + ": Reached space 20+ without exploding! Choose reward:",
+                        "+2 Victory Points",
+                        "+1 Black (1) Chip",
+                        null,
+                        null
+                ));
             } else if (k.equals("strong ingredient") && !pot.potExploded() && bag != null) {
                 ArrayList<IngredientChip> drawn = new ArrayList<IngredientChip>();
                 IngredientChip bestSafe = null;
