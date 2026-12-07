@@ -20,14 +20,8 @@ public class Card {
         public final String optionC;
         public final ArrayList<IngredientChip> drawnChips;
 
-        public PreRoundChoice(
-                int playerIndex,
-                String cardKey,
-                String prompt,
-                String optionA,
-                String optionB,
-                String optionC,
-                ArrayList<IngredientChip> drawnChips) {
+        public PreRoundChoice(int playerIndex, String cardKey, String prompt,
+                              String optionA, String optionB, String optionC, ArrayList<IngredientChip> drawnChips) {
             this.playerIndex = playerIndex;
             this.cardKey = cardKey;
             this.prompt = prompt;
@@ -101,24 +95,26 @@ public class Card {
         if (k.equals("a second chance")) return "After 5 chips land in your pot, you may restart round once.";
         if (k.equals("strong ingredient")) return "Stopped without exploding: draw up to 5 chips and place 1.";
         if (k.equals("seasoned perfectly")) return "White chips total exactly 7 at round end: move droplet +1.";
-        if (k.equals("schadenfreude")) return "When another pot explodes, gain 2 coins in buying phase.";
+        if (k.equals("schadenfreude")) return "If the player to your left explodes, you get any 2-chip.";
         if (k.equals("it's shining extra bright")) return "Reach a scoring field with a ruby this round: get +1 ruby.";
         if (k.equals("lucky devil")) return "Reach space 20+ without exploding: +2 VP or +1 black 1-chip.";
         if (k.equals("pumpkin patch party")) return "Every orange chip moves 1 additional space forward.";
         if (k.equals("magic potion")) return "At the end of this round, every player refills their flask.";
         return "";
     }
-
     private BufferedImage loadCardImage(String name) {
         if (name == null || name.isEmpty()) return null;
-        String[] paths = { "/images/" + name + ".png", "/images/" + name };
+        String[] paths = { "/" + name + ".png", "/images/" + name + ".png", "/images/" + name };
         for (String path : paths) {
             try (InputStream is = Card.class.getResourceAsStream(path)) {
                 if (is != null) return ImageIO.read(is);
             } catch (Exception ignored) { }
-            File f = new File("src" + path);
-            if (f.exists()) {
-                try { return ImageIO.read(f); } catch (Exception ignored) { }
+            String rel = path.startsWith("/") ? path.substring(1) : path;
+            for (String prefix : new String[]{"", "src/"}) {
+                File f = new File(prefix + rel);
+                if (f.exists()) {
+                    try { return ImageIO.read(f); } catch (Exception ignored) { }
+                }
             }
         }
         return null;
@@ -127,59 +123,35 @@ public class Card {
     public String getName() { return cardName; }
     public String getColor() { return color; }
     public String getDescription() { return description; }
-
-    public ArrayList<String> getLastStartActionLog() {
-        return lastStartActionLog;
-    }
-
-    public ArrayList<DieRollEntry> getLastDieRolls() {
-        return lastDieRolls;
-    }
-
-    public boolean hasPreRoundActionSummary() {
-        return !lastStartActionLog.isEmpty() || !lastDieRolls.isEmpty();
-    }
-
-    public boolean hasPendingPreRoundChoices() {
-        return currentChoiceIdx < pendingPreRoundChoices.size();
-    }
-
-    public PreRoundChoice getCurrentPreRoundChoice() {
-        if (!hasPendingPreRoundChoices()) return null;
-        return pendingPreRoundChoices.get(currentChoiceIdx);
-    }
-
-    public boolean hasPendingEndRoundChoices() {
-        return currentEndChoiceIdx < pendingEndRoundChoices.size();
-    }
-
-    public PreRoundChoice getCurrentEndRoundChoice() {
-        if (!hasPendingEndRoundChoices()) return null;
-        return pendingEndRoundChoices.get(currentEndChoiceIdx);
-    }
+    public ArrayList<String> getLastStartActionLog() { return lastStartActionLog; }
+    public ArrayList<DieRollEntry> getLastDieRolls() { return lastDieRolls; }
+    public boolean hasPreRoundActionSummary() { return !lastStartActionLog.isEmpty() || !lastDieRolls.isEmpty(); }
+    public boolean hasPendingPreRoundChoices() { return currentChoiceIdx < pendingPreRoundChoices.size(); }
+    public PreRoundChoice getCurrentPreRoundChoice() { return hasPendingPreRoundChoices() ? pendingPreRoundChoices.get(currentChoiceIdx) : null; }
+    public boolean hasPendingEndRoundChoices() { return currentEndChoiceIdx < pendingEndRoundChoices.size(); }
+    public PreRoundChoice getCurrentEndRoundChoice() { return hasPendingEndRoundChoices() ? pendingEndRoundChoices.get(currentEndChoiceIdx) : null; }
 
     public String applyEndRoundChoice(int choiceSlot, Player[] players, Scoreboard scoreboard) {
         PreRoundChoice choice = getCurrentEndRoundChoice();
         if (choice == null) return "";
         currentEndChoiceIdx++;
-
-        if (players == null || choice.playerIndex < 0 || choice.playerIndex >= players.length) {
-            return "";
-        }
+        if (players == null || choice.playerIndex < 0 || choice.playerIndex >= players.length) return "";
         Player p = players[choice.playerIndex];
         if (p == null) return "";
 
         if ("lucky devil".equals(choice.cardKey)) {
             if (choiceSlot == 1) {
                 p.addPoints(2);
-                if (scoreboard != null) {
-                    scoreboard.addPoints(choice.playerIndex + 1, 2);
-                }
+                if (scoreboard != null) scoreboard.addPoints(choice.playerIndex + 1, 2);
                 return "P" + (choice.playerIndex + 1) + " (Lucky Devil): Chose +2 VP.";
             } else if (p.getBag() != null) {
                 p.getBag().addChip(new IngredientChip("black", 1));
                 return "P" + (choice.playerIndex + 1) + " (Lucky Devil): Chose +1 Black (1) chip.";
             }
+        } else if ("schadenfreude".equals(choice.cardKey) && p.getBag() != null) {
+            String chipColor = (choiceSlot == 1) ? "green" : (choiceSlot == 2) ? "blue" : "red";
+            p.getBag().addChip(new IngredientChip(chipColor, 2));
+            return "P" + (choice.playerIndex + 1) + " (Schadenfreude): Took " + chipColor + " (2) chip.";
         }
         return "";
     }
@@ -188,10 +160,7 @@ public class Card {
         PreRoundChoice choice = getCurrentPreRoundChoice();
         if (choice == null) return "";
         currentChoiceIdx++;
-
-        if (players == null || choice.playerIndex < 0 || choice.playerIndex >= players.length) {
-            return "";
-        }
+        if (players == null || choice.playerIndex < 0 || choice.playerIndex >= players.length) return "";
         Player p = players[choice.playerIndex];
         if (p == null) return "";
 
@@ -225,9 +194,17 @@ public class Card {
             if (tradeCount > 0 && pot != null) {
                 pot.setRatStoneLoc(pot.getRatStoneLoc() - tradeCount);
                 pot.addRubies(tradeCount);
-                resultLine = "P" + (choice.playerIndex + 1) + ": Traded " + tradeCount + " rat tail(s) for " + tradeCount + " ruby(ies).";
+                resultLine = "P" + (choice.playerIndex + 1) + ": Traded " + tradeCount + " tail(s) for " + tradeCount + " ruby(ies).";
             } else {
                 resultLine = "P" + (choice.playerIndex + 1) + ": Kept rat stone (" + (pot != null ? pot.getRatStoneLoc() : 0) + ").";
+            }
+        } else if ("wheel and deal".equals(key)) {
+            if (choiceSlot == 1 && pot != null && bag != null && pot.getRubyCount() >= 1) {
+                pot.removeRubies(1);
+                bag.addChip(new IngredientChip("blue", 1));
+                resultLine = "P" + (choice.playerIndex + 1) + ": Traded 1 ruby -> +Blue (1) chip.";
+            } else {
+                resultLine = "P" + (choice.playerIndex + 1) + ": Kept ruby.";
             }
         } else if ("opportunist moment".equals(key)) {
             ArrayList<IngredientChip> drawn = choice.drawnChips;
@@ -249,17 +226,12 @@ public class Card {
                 bag.addChip(new IngredientChip("green", 1));
                 resultLine = "P" + (choice.playerIndex + 1) + ": Took Green (1) chip.";
             }
-            if (bag != null) {
-                bag.returnChips(drawn);
-            }
+            if (bag != null) bag.returnChips(drawn);
         }
 
-        if (!resultLine.isEmpty()) {
-            lastStartActionLog.add(resultLine);
-        }
+        if (!resultLine.isEmpty()) lastStartActionLog.add(resultLine);
         return resultLine;
     }
-
     private DieRollEntry rollBonusDieForPlayer(int playerIndex, Player p, Scoreboard scoreboard) {
         int roll = rng.nextInt(6) + 1;
         Pot pot = p.getPot();
@@ -267,49 +239,30 @@ public class Card {
         String outcome;
         String iconKey;
 
-        if (roll == 1) {
+        if (roll == 1 || roll == 6) {
             p.addPoints(1);
-            if (scoreboard != null) {
-                scoreboard.addPoints(playerIndex + 1, 1);
-            }
+            if (scoreboard != null) scoreboard.addPoints(playerIndex + 1, 1);
             outcome = "+1 Victory Point";
-            iconKey = "dice_1";
+            iconKey = "Dice_1";
         } else if (roll == 2) {
             p.addPoints(2);
-            if (scoreboard != null) {
-                scoreboard.addPoints(playerIndex + 1, 2);
-            }
+            if (scoreboard != null) scoreboard.addPoints(playerIndex + 1, 2);
             outcome = "+2 Victory Points";
-            iconKey = "dice_2";
+            iconKey = "Dice_2";
         } else if (roll == 3) {
-            if (pot != null) {
-                pot.moveDropletForward(1);
-            }
+            if (pot != null) pot.moveDropletForward(1);
             outcome = "Droplet +1 space";
-            iconKey = "dice_droplet";
+            iconKey = "Dice_Droplet";
         } else if (roll == 4) {
-            if (bag != null) {
-                bag.addChip(new IngredientChip("orange", 1));
-            }
+            if (bag != null) bag.addChip(new IngredientChip("orange", 1));
             outcome = "+1 Pumpkin (Orange 1) chip";
-            iconKey = "dice_pumpkin";
-        } else if (roll == 5) {
-            if (pot != null) {
-                pot.addRubies(1);
-            }
-            outcome = "+1 Ruby";
-            iconKey = "dice_ruby";
+            iconKey = "Dice_Pumpkin";
         } else {
-            p.addPoints(1);
-            if (scoreboard != null) {
-                scoreboard.addPoints(playerIndex + 1, 1);
-            }
-            outcome = "+1 Victory Point";
-            iconKey = "dice_1";
+            if (pot != null) pot.addRubies(1);
+            outcome = "+1 Ruby";
+            iconKey = "Dice_Ruby";
         }
-
-        String summary = "P" + (playerIndex + 1) + ": Rolled " + roll + " -> " + outcome + ".";
-        return new DieRollEntry(playerIndex, roll, iconKey, summary);
+        return new DieRollEntry(playerIndex, roll, iconKey, "P" + (playerIndex + 1) + ": Rolled " + roll + " -> " + outcome + ".");
     }
 
     public void cardAction(Player player) {
@@ -318,56 +271,37 @@ public class Card {
         Pot pot = player.getPot();
         Bag bag = player.getBag();
 
-        if (k.equals("the pot is filling up") && pot != null) {
-            pot.moveDropletForward(1);
-        } else if (k.equals("living in luxury") && pot != null) {
-            pot.addRubies(2);
-        } else if (k.equals("rats are your friends") && pot != null) {
-            pot.setRatStoneLoc(pot.getRatStoneLoc() * 2);
-        } else if (k.equals("choose wisely") && pot != null) {
-            if (pot.canAdvanceDroplet()) {
-                pot.moveDropletForward(2);
-            } else if (bag != null) {
-                bag.addChip(new IngredientChip("purple", 1));
-            }
-        } else if (k.equals("you only get to choose one")) {
-            if (pot != null) {
-                pot.addRubies(3);
-            }
-        } else if (k.equals("magic potion") && pot != null) {
-            pot.setFlaskFull(true);
-        } else if (k.equals("seasoned perfectly") && pot != null && !pot.potExploded() && pot.getWhiteChipTotal() == 7) {
+        if (k.equals("the pot is filling up") && pot != null) pot.moveDropletForward(1);
+        else if (k.equals("living in luxury") && pot != null) pot.addRubies(2);
+        else if (k.equals("rats are your friends") && pot != null) pot.setRatStoneLoc(pot.getRatStoneLoc() * 2);
+        else if (k.equals("choose wisely") && pot != null) {
+            if (pot.canAdvanceDroplet()) pot.moveDropletForward(2);
+            else if (bag != null) bag.addChip(new IngredientChip("purple", 1));
+        } else if (k.equals("you only get to choose one") && pot != null) pot.addRubies(3);
+        else if (k.equals("magic potion") && pot != null) pot.setFlaskFull(true);
+        else if (k.equals("seasoned perfectly") && pot != null && !pot.potExploded() && pot.getWhiteChipTotal() == 7) {
             pot.moveDropletForward(1);
         }
     }
-
     public void applyGroupCardAction(Player[] players, Scoreboard scoreboard) {
         if (players == null || cardName == null) return;
         String k = cardName.trim().toLowerCase();
 
         if (k.equals("beginner's bonus")) {
             int min = Integer.MAX_VALUE;
-            for (Player p : players) {
-                if (p != null && p.getPlayerScore() < min) min = p.getPlayerScore();
-            }
+            for (Player p : players) if (p != null && p.getPlayerScore() < min) min = p.getPlayerScore();
             for (int i = 0; i < players.length; i++) {
-                Player p = players[i];
-                if (p != null && p.getPlayerScore() == min && p.getBag() != null) {
-                    p.getBag().addChip(new IngredientChip("green", 1));
+                if (players[i] != null && players[i].getPlayerScore() == min && players[i].getBag() != null) {
+                    players[i].getBag().addChip(new IngredientChip("green", 1));
                     lastStartActionLog.add("P" + (i + 1) + ": Lowest VP -> +Green (1) chip.");
                 }
             }
         } else if (k.equals("charity")) {
             int min = Integer.MAX_VALUE;
-            for (Player p : players) {
-                if (p != null && p.getPot() != null && p.getPot().getRubyCount() < min) {
-                    min = p.getPot().getRubyCount();
-                }
-            }
+            for (Player p : players) if (p != null && p.getPot() != null && p.getPot().getRubyCount() < min) min = p.getPot().getRubyCount();
             for (int i = 0; i < players.length; i++) {
-                Player p = players[i];
-                if (p != null && p.getPot() != null && p.getPot().getRubyCount() == min) {
-                    p.getPot().addRubies(1);
+                if (players[i] != null && players[i].getPot() != null && players[i].getPot().getRubyCount() == min) {
+                    players[i].getPot().addRubies(1);
                     lastStartActionLog.add("P" + (i + 1) + ": Fewest rubies -> +1 Ruby.");
                 }
             }
@@ -379,10 +313,7 @@ public class Card {
                 ArrayList<IngredientChip> drawn = new ArrayList<IngredientChip>();
                 for (int c = 0; c < 5; c++) {
                     IngredientChip ch = players[i].getBag().getRandomChip();
-                    if (ch != null) {
-                        drawn.add(ch);
-                        sums[i] += ch.getVal();
-                    }
+                    if (ch != null) { drawn.add(ch); sums[i] += ch.getVal(); }
                 }
                 players[i].getBag().returnChips(drawn);
                 if (sums[i] < min) min = sums[i];
@@ -401,42 +332,20 @@ public class Card {
             for (int i = 0; i < players.length; i++) {
                 Player p = players[i];
                 if (p == null) continue;
-                int beforeScore = p.getPlayerScore();
                 cardAction(p);
-                int gained = p.getPlayerScore() - beforeScore;
-                if (gained > 0 && scoreboard != null) {
-                    scoreboard.addPoints(i + 1, gained);
-                }
-                if (k.equals("the pot is filling up")) {
-                    lastStartActionLog.add("P" + (i + 1) + ": Droplet +1 -> loc " + p.getPot().getDropletLoc() + ".");
-                } else if (k.equals("living in luxury")) {
-                    lastStartActionLog.add("P" + (i + 1) + ": +2 Rubies (total " + p.getPot().getRubyCount() + ").");
-                } else if (k.equals("rats are your friends")) {
-                    lastStartActionLog.add("P" + (i + 1) + ": Rat stone doubled -> " + p.getPot().getRatStoneLoc() + ".");
-                }
+                if (k.equals("the pot is filling up")) lastStartActionLog.add("P" + (i + 1) + ": Droplet +1 -> loc " + p.getPot().getDropletLoc() + ".");
+                else if (k.equals("living in luxury")) lastStartActionLog.add("P" + (i + 1) + ": +2 Rubies (total " + p.getPot().getRubyCount() + ").");
+                else if (k.equals("rats are your friends")) lastStartActionLog.add("P" + (i + 1) + ": Rat stone doubled -> " + p.getPot().getRatStoneLoc() + ".");
             }
         }
     }
-
     public void drawCard(Graphics g, boolean viewing) {
         if (g == null) return;
+        int w = viewing ? 440 : 210;
+        int h = viewing ? 640 : 310;
+        int x = viewing ? (1920 - w) / 2 : 1560;
+        int y = viewing ? (1080 - h) / 2 : (900 - h);
 
-        int x;
-        int y;
-        int w;
-        int h;
-
-        if (viewing) {
-            w = 440;
-            h = 640;
-            x = (1920 - w) / 2;
-            y = (1080 - h) / 2;
-        } else {
-            w = 210;
-            h = 310;
-            x = 1560;
-            y = 900 - h;
-        }
         if (image != null) {
             g.drawImage(image, x, y, w, h, null);
         } else {
@@ -471,28 +380,21 @@ public class Card {
         if (cur.length() > 0) lines.add(cur.toString());
         for (String line : lines) { g.drawString(line, x, y); y += lineHeight; }
     }
-
     public void applyStartOfRound(Player[] players, Scoreboard scoreboard) {
         lastStartActionLog.clear();
         lastDieRolls.clear();
         pendingPreRoundChoices.clear();
         currentChoiceIdx = 0;
-
         if (players == null || cardName == null) return;
         String k = cardName.trim().toLowerCase();
 
         int limit = k.equals("the pot is full") ? 9 : Pot.EXPLOSION_LIMIT;
         int orangeBonus = k.equals("pumpkin patch party") ? 1 : 0;
         for (Player p : players) {
-            if (p != null && p.getPot() != null) {
-                p.getPot().setRoundModifiers(limit, orangeBonus);
-            }
+            if (p != null && p.getPot() != null) p.getPot().setRoundModifiers(limit, orangeBonus);
         }
-        if (k.equals("the pot is full")) {
-            lastStartActionLog.add("Explosion limit set to 9 white chip points for all players.");
-        } else if (k.equals("pumpkin patch party")) {
-            lastStartActionLog.add("All orange chips gain +1 movement step this round.");
-        }
+        if (k.equals("the pot is full")) lastStartActionLog.add("Explosion limit set to 9 white chip points for all players.");
+        else if (k.equals("pumpkin patch party")) lastStartActionLog.add("All orange chips gain +1 movement step this round.");
 
         if (k.equals("roll the die")) {
             for (int i = 0; i < players.length; i++) {
@@ -503,7 +405,6 @@ public class Card {
             }
             return;
         }
-
         if (k.equals("rat infestation")) {
             for (int i = 0; i < players.length; i++) {
                 if (players[i] == null || players[i].getPot() == null || scoreboard == null) continue;
@@ -513,36 +414,36 @@ public class Card {
                     int s = scoreboard.getScore(j + 1);
                     if (s > myScore && s < nextAheadScore) nextAheadScore = s;
                 }
-                int tails = (nextAheadScore == Integer.MAX_VALUE) ? 0
-                        : scoreboard.numRattailSpots(nextAheadScore, i + 1);
+                int tails = (nextAheadScore == Integer.MAX_VALUE) ? 0 : scoreboard.numRattailSpots(nextAheadScore, i + 1);
                 players[i].getPot().setRatStoneLoc(tails);
                 lastStartActionLog.add("P" + (i + 1) + ": Rat stone set to " + tails + " tail(s).");
             }
             return;
         }
-
         if (k.equals("a good start")) {
             for (int i = 0; i < players.length; i++) {
                 if (players[i] == null || players[i].getPot() == null) continue;
                 int tails = players[i].getPot().getRatStoneLoc();
                 if (tails > 0) {
                     int maxTrade = Math.min(3, tails);
-                    pendingPreRoundChoices.add(new PreRoundChoice(
-                            i,
-                            "a good start",
+                    pendingPreRoundChoices.add(new PreRoundChoice(i, "a good start",
                             "P" + (i + 1) + ": Pass up to " + maxTrade + " rat tail(s) for " + maxTrade + " ruby(ies)?",
-                            "Trade " + maxTrade + " Tail(s) -> +" + maxTrade + " Ruby",
-                            "Keep Rat Stone",
-                            null,
-                            null
-                    ));
-                } else {
-                    lastStartActionLog.add("P" + (i + 1) + ": 0 rat tails to trade.");
-                }
+                            "Trade " + maxTrade + " Tail(s) -> +" + maxTrade + " Ruby", "Keep Rat Stone", null, null));
+                } else lastStartActionLog.add("P" + (i + 1) + ": 0 rat tails to trade.");
             }
             return;
         }
-
+        if (k.equals("wheel and deal")) {
+            for (int i = 0; i < players.length; i++) {
+                if (players[i] == null || players[i].getPot() == null) continue;
+                if (players[i].getPot().getRubyCount() >= 1) {
+                    pendingPreRoundChoices.add(new PreRoundChoice(i, "wheel and deal",
+                            "P" + (i + 1) + ": Trade 1 ruby for a Blue (1) chip?",
+                            "Trade 1 Ruby -> Blue (1)", "Keep Ruby", null, null));
+                } else lastStartActionLog.add("P" + (i + 1) + ": 0 rubies to trade.");
+            }
+            return;
+        }
         if (k.equals("opportunist moment")) {
             for (int i = 0; i < players.length; i++) {
                 if (players[i] == null || players[i].getBag() == null) continue;
@@ -552,21 +453,13 @@ public class Card {
                     IngredientChip ch = players[i].getBag().getRandomChip();
                     if (ch != null) {
                         drawn.add(ch);
-                        if (!"white".equalsIgnoreCase(ch.getColor()) && ch.getVal() < 4) {
-                            hasUpgradeable = true;
-                        }
+                        if (!"white".equalsIgnoreCase(ch.getColor()) && ch.getVal() < 4) hasUpgradeable = true;
                     }
                 }
                 if (hasUpgradeable) {
-                    pendingPreRoundChoices.add(new PreRoundChoice(
-                            i,
-                            "opportunist moment",
+                    pendingPreRoundChoices.add(new PreRoundChoice(i, "opportunist moment",
                             "P" + (i + 1) + ": Upgrade a drawn chip (1->2, 2->4) or take Green (1)?",
-                            "Upgrade Drawn Chip",
-                            "Take Green (1) Chip",
-                            null,
-                            drawn
-                    ));
+                            "Upgrade Drawn Chip", "Take Green (1) Chip", null, drawn));
                 } else {
                     players[i].getBag().addChip(new IngredientChip("green", 1));
                     players[i].getBag().returnChips(drawn);
@@ -575,62 +468,27 @@ public class Card {
             }
             return;
         }
-
-        if (k.equals("wheel and deal")) {
-            for (int i = 0; i < players.length; i++) {
-                if (players[i] == null || players[i].getPot() == null || players[i].getBag() == null) continue;
-                if (players[i].getPot().getRubyCount() >= 1) {
-                    players[i].getPot().removeRubies(1);
-                    players[i].getBag().addChip(new IngredientChip("blue", 1));
-                    lastStartActionLog.add("P" + (i + 1) + ": Traded 1 ruby -> +Blue (1) chip.");
-                } else {
-                    lastStartActionLog.add("P" + (i + 1) + ": No ruby to trade.");
-                }
-            }
-            return;
-        }
-
         if (k.equals("choose wisely")) {
             for (int i = 0; i < players.length; i++) {
-                if (players[i] == null) continue;
-                pendingPreRoundChoices.add(new PreRoundChoice(
-                        i,
-                        "choose wisely",
+                if (players[i] != null) pendingPreRoundChoices.add(new PreRoundChoice(i, "choose wisely",
                         "P" + (i + 1) + ": Move droplet 2 spaces forward OR take Purple (1)?",
-                        "Move Droplet +2",
-                        "Take Purple (1) Chip",
-                        null,
-                        null
-                ));
+                        "Move Droplet +2", "Take Purple (1) Chip", null, null));
             }
             return;
         }
-
         if (k.equals("you only get to choose one")) {
             for (int i = 0; i < players.length; i++) {
-                if (players[i] == null) continue;
-                pendingPreRoundChoices.add(new PreRoundChoice(
-                        i,
-                        "you only get to choose one",
+                if (players[i] != null) pendingPreRoundChoices.add(new PreRoundChoice(i, "you only get to choose one",
                         "P" + (i + 1) + ": Choose Black (1), Blue (2), or +3 Rubies?",
-                        "Black (1) Chip",
-                        "Blue (2) Chip",
-                        "+3 Rubies",
-                        null
-                ));
+                        "Black (1) Chip", "Blue (2) Chip", "+3 Rubies", null));
             }
             return;
         }
-
-        if (!k.equals("seasoned perfectly") && !k.equals("magic potion")) {
-            applyGroupCardAction(players, scoreboard);
-        }
+        if (!k.equals("seasoned perfectly") && !k.equals("magic potion")) applyGroupCardAction(players, scoreboard);
     }
-
     public void applyEndOfRound(Player[] players, Scoreboard scoreboard) {
         pendingEndRoundChoices.clear();
         currentEndChoiceIdx = 0;
-
         if (players == null || cardName == null) return;
         String k = cardName.trim().toLowerCase();
 
@@ -646,15 +504,9 @@ public class Card {
             } else if (k.equals("magic potion")) {
                 pot.setFlaskFull(true);
             } else if (k.equals("lucky devil") && !pot.potExploded() && pot.getFinalChipLocationIndex() >= 20) {
-                pendingEndRoundChoices.add(new PreRoundChoice(
-                        i,
-                        "lucky devil",
+                pendingEndRoundChoices.add(new PreRoundChoice(i, "lucky devil",
                         "P" + (i + 1) + ": Reached space 20+ without exploding! Choose reward:",
-                        "+2 Victory Points",
-                        "+1 Black (1) Chip",
-                        null,
-                        null
-                ));
+                        "+2 Victory Points", "+1 Black (1) Chip", null, null));
             } else if (k.equals("strong ingredient") && !pot.potExploded() && bag != null) {
                 ArrayList<IngredientChip> drawn = new ArrayList<IngredientChip>();
                 IngredientChip bestSafe = null;
@@ -664,9 +516,7 @@ public class Card {
                         drawn.add(ch);
                         boolean safeWhite = !"white".equalsIgnoreCase(ch.getColor())
                                 || (pot.getWhiteChipTotal() + ch.getVal() <= pot.getExplosionLimit());
-                        if (safeWhite && (bestSafe == null || ch.getVal() > bestSafe.getVal())) {
-                            bestSafe = ch;
-                        }
+                        if (safeWhite && (bestSafe == null || ch.getVal() > bestSafe.getVal())) bestSafe = ch;
                     }
                 }
                 if (bestSafe != null) {
@@ -675,14 +525,14 @@ public class Card {
                 }
                 bag.returnChips(drawn);
             } else if (k.equals("schadenfreude")) {
-                int otherExploded = 0;
-                for (int j = 0; j < players.length; j++) {
-                    if (i != j && players[j] != null && players[j].getPot() != null && players[j].getPot().potExploded()) {
-                        otherExploded++;
-                    }
+                int leftIdx = (i - 1 + players.length) % players.length;
+                if (players[leftIdx] != null && players[leftIdx].getPot() != null && players[leftIdx].getPot().potExploded()) {
+                    pendingEndRoundChoices.add(new PreRoundChoice(i, "schadenfreude",
+                            "P" + (i + 1) + ": Player to your left exploded! Choose a 2-chip:",
+                            "Green (2) Chip", "Blue (2) Chip", "Red (2) Chip", null));
                 }
-                pot.setCoinsCount(pot.getCoinsCount() + otherExploded * 2);
             }
         }
     }
 }
+
