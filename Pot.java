@@ -663,6 +663,11 @@ public class Pot {
         this.explosionLimit = explosionLimit;
         this.orangeBonusSteps = orangeBonusSteps;
     }
+    public int getExplosionLimit() {
+        return explosionLimit;
+    }
+
+    
 
     public int getExplosionLimit() {
         return explosionLimit;
