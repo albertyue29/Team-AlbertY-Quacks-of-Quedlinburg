@@ -1,3 +1,5 @@
+
+
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -31,14 +33,9 @@ public class QuacksPanel extends JPanel implements MouseListener {
     private static final Rectangle PRE_ROUND_OPT_3_BOX = new Rectangle(1210, 470, 420, 170);
 
     private enum AfterScoreboardAction {
-        NONE,
-        TO_SCORING,
-        TO_EVALUATION,
-        TO_EVAL_CHOICE,
-        TO_EXPLODED_CHOICE,
-        TO_BUYING_OR_DAY9,
-        TO_POST_BUYING_RUBY_CHOICE,
-        TO_NEXT_DAY
+        NONE, TO_SCORING, TO_EVALUATION, TO_EVAL_CHOICE,
+        TO_END_ROUND_CARD_CHOICE, TO_EXPLODED_CHOICE,
+        TO_BUYING_OR_DAY9, TO_POST_BUYING_RUBY_CHOICE, TO_NEXT_DAY
     }
 
     private Player[] players;
@@ -105,7 +102,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
         this.tracker.initPlayers(players);
         this.renderer = new BoardRenderer(tracker);
         this.redChipManager = new RedChipManager(NUM_PLAYERS);
-
         this.scoreboard = new Scoreboard();
         this.deck = new Deck();
         this.turn = new TurnIndicator(1, 1);
@@ -116,7 +112,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
         this.rulesPage = 1;
         this.previousStateBeforeRules = "START";
         this.statusMessage = "";
-
         this.buyingUI = new BuyingPhaseUI();
         this.scoringUI = new ScoringPhaseUI();
         this.evaluationPhase = new EvaluationPhase();
@@ -125,7 +120,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
     private void setupStartingBag(Player player) {
         Bag bag = player.getBag();
         bag.getChips().clear();
-
         bag.addChip(new IngredientChip("white", 1));
         bag.addChip(new IngredientChip("white", 1));
         bag.addChip(new IngredientChip("white", 1));
@@ -137,31 +131,30 @@ public class QuacksPanel extends JPanel implements MouseListener {
     }
 
     private void loadAssets() {
-        startScreenImage = loadImage("/images/start_screen.png");
-        scoreboardImage = loadImage("/images/Scoreboard.png");
-        if (scoreboardImage == null) {
-            scoreboardImage = loadImage("/images/scoreboard.png");
-        }
+        startScreenImage = loadImage("/Start_Screen.png");
+        scoreboardImage = loadImage("/Scoreboard.png");
         rulesImages = new BufferedImage[3];
-        rulesImages[0] = loadImage("/images/rules_1.png");
-        rulesImages[1] = loadImage("/images/rules_2.png");
-        rulesImages[2] = loadImage("/images/rules_3.png");
+        rulesImages[0] = loadImage("/Rules_1.png");
+        rulesImages[1] = loadImage("/Rules_2.png");
+        rulesImages[2] = loadImage("/Rules_3.png");
     }
 
     private BufferedImage loadImage(String path) {
-        try (InputStream is = getClass().getResourceAsStream(path)) {
-            if (is != null) {
-                return ImageIO.read(is);
+        String filename = path.substring(path.lastIndexOf('/') + 1);
+        String[] candidates = {"/" + filename, "/" + filename.toLowerCase(), "/images/" + filename, "/images/" + filename.toLowerCase()};
+        for (String p : candidates) {
+            try (InputStream is = getClass().getResourceAsStream(p)) {
+                if (is != null) return ImageIO.read(is);
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
-        }
-
-        try {
-            File file = new File("src" + path);
-            if (file.exists()) {
-                return ImageIO.read(file);
+            String rel = p.startsWith("/") ? p.substring(1) : p;
+            for (String prefix : new String[]{"", "src/"}) {
+                try {
+                    File file = new File(prefix + rel);
+                    if (file.exists()) return ImageIO.read(file);
+                } catch (Exception ignored) {
+                }
             }
-        } catch (Exception ignored) {
         }
         return null;
     }
@@ -190,53 +183,55 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 statusMessage = "Highest non-exploded leader(s) roll once, then evaluate & score.";
                 repaint();
                 break;
-
             case TO_EVALUATION:
                 gameState = "EVALUATION";
                 repaint();
                 break;
-
             case TO_EVAL_CHOICE:
                 if (evaluationPhase.hasPendingChoices()) {
                     activePlayer = evaluationPhase.getCurrentChoicePlayerNum();
                     turn.setCurrentTurn(activePlayer);
                     gameState = "EVAL_CHOICE";
                     repaint();
-                } else {
-                    endRound();
-                }
+                } else endRound();
                 break;
-
+            case TO_END_ROUND_CARD_CHOICE: {
+                Card c = deck.getCurrentCard();
+                if (c != null && c.hasPendingEndRoundChoices()) {
+                    Card.PreRoundChoice ch = c.getCurrentEndRoundChoice();
+                    if (ch != null) {
+                        activePlayer = ch.playerIndex + 1;
+                        turn.setCurrentTurn(activePlayer);
+                    }
+                    gameState = "END_ROUND_CARD_CHOICE";
+                    repaint();
+                } else if (!explodedChoiceQueue.isEmpty() && currentExplodedChoiceIdx < explodedChoiceQueue.size()) {
+                    showScoreboardBefore(AfterScoreboardAction.TO_EXPLODED_CHOICE);
+                } else enterBuyingPhaseOrDay9();
+                break;
+            }
             case TO_EXPLODED_CHOICE:
                 if (!explodedChoiceQueue.isEmpty() && currentExplodedChoiceIdx < explodedChoiceQueue.size()) {
                     activePlayer = explodedChoiceQueue.get(currentExplodedChoiceIdx);
                     turn.setCurrentTurn(activePlayer);
                     gameState = "EXPLODED_CHOICE";
                     repaint();
-                } else {
-                    enterBuyingPhaseOrDay9();
-                }
+                } else enterBuyingPhaseOrDay9();
                 break;
-
             case TO_BUYING_OR_DAY9:
                 enterBuyingPhaseOrDay9();
                 break;
-
             case TO_POST_BUYING_RUBY_CHOICE:
                 if (!rubyChoiceQueue.isEmpty() && currentRubyChoiceIdx < rubyChoiceQueue.size()) {
                     activePlayer = rubyChoiceQueue.get(currentRubyChoiceIdx);
                     turn.setCurrentTurn(activePlayer);
                     gameState = "RUBY_CHOICE";
                     repaint();
-                } else {
-                    finishPostBuyingRubyPhase();
-                }
+                } else finishPostBuyingRubyPhase();
                 break;
-
             case TO_NEXT_DAY:
                 checkWinner();
                 break;
-
             default:
                 gameState = "ROUND";
                 repaint();
@@ -256,14 +251,12 @@ public class QuacksPanel extends JPanel implements MouseListener {
             repaint();
             return;
         }
-
         if (drawnCard != null && drawnCard.hasPreRoundActionSummary()) {
             viewingCard = false;
             gameState = "PRE_ROUND_ACTION";
             repaint();
             return;
         }
-
         viewingCard = false;
         gameState = "ROUND";
         repaint();
@@ -272,19 +265,12 @@ public class QuacksPanel extends JPanel implements MouseListener {
     public void nextRound() {
         tracker.syncFromGame(players);
         int currentRound = turn.getCurrentRound();
-
-        if (currentRound == 2) {
-            statusMessage = "Day 2: Yellow Mandrake book unlocked!";
-        } else if (currentRound == 3) {
-            statusMessage = "Day 3: Pink Ghost's Breath book unlocked!";
-        } else if (currentRound == 6) {
-            for (Player p : players) {
-                p.getBag().addChip(new IngredientChip("white", 1));
-            }
+        if (currentRound == 2) statusMessage = "Day 2: Yellow Mandrake book unlocked!";
+        else if (currentRound == 3) statusMessage = "Day 3: Pink Ghost's Breath book unlocked!";
+        else if (currentRound == 6) {
+            for (Player p : players) p.getBag().addChip(new IngredientChip("white", 1));
             statusMessage = "Day 6: Each player adds a White 1 chip to their bag!";
-        } else {
-            statusMessage = "";
-        }
+        } else statusMessage = "";
 
         tracker.prepareForNextRound(players);
         for (int i = 0; i < NUM_PLAYERS; i++) {
@@ -304,11 +290,9 @@ public class QuacksPanel extends JPanel implements MouseListener {
         if (currentRound >= 2) {
             int leaderScore = scoreboard.getLeaderScore();
             for (int i = 0; i < NUM_PLAYERS; i++) {
-                int ratTails = scoreboard.numRattailSpots(leaderScore, i + 1);
-                players[i].getPot().setRatStoneLoc(ratTails);
+                players[i].getPot().setRatStoneLoc(scoreboard.numRattailSpots(leaderScore, i + 1));
             }
         }
-
         activePlayer = 1;
         turn.setCurrentTurn(1);
 
@@ -317,7 +301,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
             drawnCard.applyStartOfRound(players, scoreboard);
             tracker.syncFromGame(players);
         }
-
         viewingCard = true;
         gameState = "ROUND";
         logRoundDebug("START_ROUND");
@@ -340,9 +323,8 @@ public class QuacksPanel extends JPanel implements MouseListener {
     private void runEvaluationThenScoring() {
         evaluationPhase.evaluateAll(players, scoreboard, turn.getCurrentRound());
         tracker.syncFromGame(players);
-        if (!evaluationPhase.getSummaryLines().isEmpty()) {
+        if (!evaluationPhase.getSummaryLines().isEmpty())
             statusMessage = String.join(" | ", evaluationPhase.getSummaryLines());
-        }
         showScoreboardBefore(AfterScoreboardAction.TO_EVALUATION);
     }
 
@@ -351,7 +333,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
             showScoreboardBefore(AfterScoreboardAction.TO_EVAL_CHOICE);
             return;
         }
-
         endRound();
     }
 
@@ -359,18 +340,11 @@ public class QuacksPanel extends JPanel implements MouseListener {
         tracker.syncFromGame(players);
         rubyChoiceQueue.clear();
         currentRubyChoiceIdx = 0;
-
-        for (int i = 1; i <= NUM_PLAYERS; i++) {
-            if (tracker.getRubies(players, i) >= 2) {
-                rubyChoiceQueue.add(i);
-            }
-        }
-
+        for (int i = 1; i <= NUM_PLAYERS; i++) if (tracker.getRubies(players, i) >= 2) rubyChoiceQueue.add(i);
         if (!rubyChoiceQueue.isEmpty()) {
             showScoreboardBefore(AfterScoreboardAction.TO_POST_BUYING_RUBY_CHOICE);
             return;
         }
-
         finishPostBuyingRubyPhase();
     }
 
@@ -379,20 +353,15 @@ public class QuacksPanel extends JPanel implements MouseListener {
     }
 
     private void applyEndOfRoundPotScoring() {
-        if (scoringAppliedThisRound) {
-            return;
-        }
-
+        if (scoringAppliedThisRound) return;
         tracker.syncFromGame(players);
         explodedChoiceQueue.clear();
         currentExplodedChoiceIdx = 0;
         ArrayList<String> rubySummaries = new ArrayList<>();
 
         Card activeCard = deck.getCurrentCard();
-        String cName = (activeCard != null && activeCard.getName() != null)
-                ? activeCard.getName().trim().toLowerCase() : "";
-
-        if (activeCard != null && !cName.equals("schadenfreude")) {
+        String cName = (activeCard != null && activeCard.getName() != null) ? activeCard.getName().trim().toLowerCase() : "";
+        if (activeCard != null) {
             activeCard.applyEndOfRound(players, scoreboard);
             tracker.syncFromGame(players);
         }
@@ -409,12 +378,8 @@ public class QuacksPanel extends JPanel implements MouseListener {
             int earnedRubies = 0;
             if (placed) {
                 earnedRubies = tracker.calculateRoundRubiesFromFinalPosition(pot, afterLastChipPos);
-                if (earnedRubies > 0 && cName.equals("it's shining extra bright")) {
-                    earnedRubies += 1;
-                }
-                if (earnedRubies > 0) {
-                    tracker.addRubies(players, i + 1, earnedRubies);
-                }
+                if (earnedRubies > 0 && cName.equals("it's shining extra bright")) earnedRubies += 1;
+                if (earnedRubies > 0) tracker.addRubies(players, i + 1, earnedRubies);
             }
 
             if (pot.potExploded()) {
@@ -442,23 +407,21 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 rubySummaries.add("P" + (i + 1) + ":+" + earnedRubies + "R(total " + tracker.getRubies(players, i + 1) + ")");
             }
         }
-
-        if (activeCard != null && cName.equals("schadenfreude")) {
-            activeCard.applyEndOfRound(players, scoreboard);
-        }
-
         statusMessage = "Rubies: " + String.join(" | ", rubySummaries);
         scoringAppliedThisRound = true;
     }
 
     public void endRound() {
         applyEndOfRoundPotScoring();
-
+        Card activeCard = deck.getCurrentCard();
+        if (activeCard != null && activeCard.hasPendingEndRoundChoices()) {
+            showScoreboardBefore(AfterScoreboardAction.TO_END_ROUND_CARD_CHOICE);
+            return;
+        }
         if (!explodedChoiceQueue.isEmpty() && currentExplodedChoiceIdx < explodedChoiceQueue.size()) {
             showScoreboardBefore(AfterScoreboardAction.TO_EXPLODED_CHOICE);
             return;
         }
-
         showScoreboardBefore(AfterScoreboardAction.TO_BUYING_OR_DAY9);
     }
 
@@ -470,12 +433,9 @@ public class QuacksPanel extends JPanel implements MouseListener {
             repaint();
             return;
         }
-
         gameState = "BUYING";
         activePlayer = 1;
-        while (activePlayer <= NUM_PLAYERS && !canPlayerShop[activePlayer - 1]) {
-            activePlayer++;
-        }
+        while (activePlayer <= NUM_PLAYERS && !canPlayerShop[activePlayer - 1]) activePlayer++;
         if (activePlayer > NUM_PLAYERS) {
             startPostBuyingRubyChoiceOrNextDay();
             return;
@@ -486,9 +446,8 @@ public class QuacksPanel extends JPanel implements MouseListener {
     }
 
     public void checkWinner() {
-        if (turn.nextRound()) {
-            nextRound();
-        } else {
+        if (turn.nextRound()) nextRound();
+        else {
             gameState = "GAME_OVER";
             repaint();
         }
@@ -496,23 +455,16 @@ public class QuacksPanel extends JPanel implements MouseListener {
 
     private int countActiveBrewers() {
         int active = 0;
-        for (int i = 0; i < NUM_PLAYERS; i++) {
-            if (!playerFinishedRound[i] && !players[i].getPot().potExploded()) {
-                active++;
-            }
-        }
+        for (int i = 0; i < NUM_PLAYERS; i++)
+            if (!playerFinishedRound[i] && !players[i].getPot().potExploded()) active++;
         return active;
     }
 
     private void logRoundDebug(String tag) {
         boolean[] exploded = new boolean[NUM_PLAYERS];
-        for (int i = 0; i < NUM_PLAYERS; i++) {
-            exploded[i] = players[i].getPot().potExploded();
-        }
-        System.out.println("[" + tag + "] Round=" + turn.getCurrentRound()
-                + " activePlayer=" + activePlayer
-                + " activeBrewers=" + countActiveBrewers()
-                + " finished=" + Arrays.toString(playerFinishedRound)
+        for (int i = 0; i < NUM_PLAYERS; i++) exploded[i] = players[i].getPot().potExploded();
+        System.out.println("[" + tag + "] Round=" + turn.getCurrentRound() + " activePlayer=" + activePlayer
+                + " activeBrewers=" + countActiveBrewers() + " finished=" + Arrays.toString(playerFinishedRound)
                 + " exploded=" + Arrays.toString(exploded));
     }
 
@@ -523,7 +475,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
             repaint();
             return;
         }
-
         for (int step = 1; step <= NUM_PLAYERS; step++) {
             int nextIdx = (activePlayer - 1 + step) % NUM_PLAYERS;
             if (!playerFinishedRound[nextIdx] && !players[nextIdx].getPot().potExploded()) {
@@ -533,22 +484,17 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 return;
             }
         }
-
         logRoundDebug("ROUND_OVER_FALLTHROUGH");
         gameState = "ROUND_OVER";
         repaint();
     }
 
     private String statusWithPlayer(int playerNum, String prefix) {
-        return prefix + " (" + renderer.formatPlayerStatusSummary(
-                players, gameState, activePlayer, playerFinishedRound, playerNum) + ")";
+        return prefix + " (" + renderer.formatPlayerStatusSummary(players, gameState, activePlayer, playerFinishedRound, playerNum) + ")";
     }
 
     private void handleActionCommand(String cmd) {
-        if (cmd == null || cmd.isEmpty()) {
-            return;
-        }
-
+        if (cmd == null || cmd.isEmpty()) return;
         if ("RULES".equals(cmd)) {
             displayRules();
             return;
@@ -558,25 +504,21 @@ public class QuacksPanel extends JPanel implements MouseListener {
             case "START":
                 nextRound();
                 break;
-
             case "STIR": {
                 int pIdx = activePlayer - 1;
                 Player current = players[pIdx];
                 Card activeCard = deck.getCurrentCard();
-                String cName = (activeCard != null && activeCard.getName() != null)
-                        ? activeCard.getName().trim().toLowerCase() : "";
+                String cName = (activeCard != null && activeCard.getName() != null) ? activeCard.getName().trim().toLowerCase() : "";
                 IngredientChip drawn = current.getBag().getRandomChip();
 
                 if (drawn != null) {
                     if (RedChipManager.isRedChip(drawn)) {
                         if (redChipManager.storeRedChip(activePlayer, drawn)) {
                             tracker.syncFromGame(players);
-                            statusMessage = statusWithPlayer(activePlayer,
-                                    "Player " + activePlayer + " drew Red (" + drawn.getVal() + ") and set it aside.");
+                            statusMessage = statusWithPlayer(activePlayer, "Player " + activePlayer + " drew Red (" + drawn.getVal() + ") and set it aside.");
                         } else {
                             current.getBag().addChip(drawn);
-                            statusMessage = statusWithPlayer(activePlayer,
-                                    "Player " + activePlayer + " already has max 9 red chips.");
+                            statusMessage = statusWithPlayer(activePlayer, "Player " + activePlayer + " already has max 9 red chips.");
                         }
                         advanceToNextBrewerOrEndRound();
                         break;
@@ -608,41 +550,32 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 advanceToNextBrewerOrEndRound();
                 break;
             }
-
-            case "WAIT": {
+            case "WAIT":
                 if (countActiveBrewers() > 1) {
                     statusMessage = statusWithPlayer(activePlayer, "Player " + activePlayer + " waited.");
                     advanceToNextBrewerOrEndRound();
                 }
                 break;
-            }
-
-            case "FINISH": {
+            case "FINISH":
                 playerFinishedRound[activePlayer - 1] = true;
                 statusMessage = statusWithPlayer(activePlayer, "Player " + activePlayer + " finished brewing.");
                 advanceToNextBrewerOrEndRound();
                 break;
-            }
-
             case "FLASK": {
                 Pot pot = players[activePlayer - 1].getPot();
                 IngredientChip returned = pot.useFlaskOnLastChip();
                 if (returned != null) {
                     players[activePlayer - 1].getBag().addChip(returned);
-                    statusMessage = statusWithPlayer(activePlayer,
-                            "Player " + activePlayer + " used flask to return " + returned.getName());
+                    statusMessage = statusWithPlayer(activePlayer, "Player " + activePlayer + " used flask to return " + returned.getName());
                 }
                 repaint();
                 break;
             }
-
             case "FINISH_BUYING":
             case "NO_PURCHASE": {
                 tracker.syncFromGame(players);
                 int next = activePlayer + 1;
-                while (next <= NUM_PLAYERS && !canPlayerShop[next - 1]) {
-                    next++;
-                }
+                while (next <= NUM_PLAYERS && !canPlayerShop[next - 1]) next++;
                 if (next <= NUM_PLAYERS) {
                     activePlayer = next;
                     turn.setCurrentTurn(activePlayer);
@@ -655,18 +588,15 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 repaint();
                 break;
             }
-
             case "INCREASE_DROPLET": {
                 Player p = players[activePlayer - 1];
                 if (p.buyDroplet()) {
                     tracker.syncFromGame(players);
-                    statusMessage = "Player " + activePlayer + " moved droplet to loc "
-                            + tracker.getDroplets(players, activePlayer) + "!";
+                    statusMessage = "Player " + activePlayer + " moved droplet to loc " + tracker.getDroplets(players, activePlayer) + "!";
                 }
                 repaint();
                 break;
             }
-
             case "REFILL_FLASK": {
                 Player p = players[activePlayer - 1];
                 if (p.buyFlask()) {
@@ -676,7 +606,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 repaint();
                 break;
             }
-
             case "EXCHANGE_RUBIES_VP": {
                 Player p = players[activePlayer - 1];
                 if (tracker.getRubies(players, activePlayer) >= 2) {
@@ -687,7 +616,6 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 repaint();
                 break;
             }
-
             case "EXCHANGE_COINS_VP": {
                 Player p = players[activePlayer - 1];
                 Pot pot = p.getPot();
@@ -699,20 +627,16 @@ public class QuacksPanel extends JPanel implements MouseListener {
                 repaint();
                 break;
             }
-
             case "NEXT_DAY":
                 checkWinner();
                 break;
-
             default:
                 break;
         }
     }
-
     private void drawPreRoundActionScreen(Graphics g) {
         g.setColor(new Color(28, 24, 36));
         g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-
         Card card = deck.getCurrentCard();
         String title = (card != null && card.getName() != null) ? card.getName() : "Pre-Round Action";
         String desc = (card != null && card.getDescription() != null) ? card.getDescription() : "";
@@ -720,22 +644,27 @@ public class QuacksPanel extends JPanel implements MouseListener {
         g.setColor(new Color(245, 200, 70));
         g.setFont(new Font("Serif", Font.BOLD, 50));
         g.drawString("Pre-Round Effect: " + title, 340, 170);
-
         g.setColor(new Color(210, 210, 225));
         g.setFont(new Font("SansSerif", Font.ITALIC, 24));
         g.drawString(desc, 340, 225);
 
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("SansSerif", Font.PLAIN, 28));
         int y = 300;
-        ArrayList<String> lines = (card != null) ? card.getLastStartActionLog() : new ArrayList<>();
-        if (lines.isEmpty()) {
-            g.drawString("Pre-round effects applied for this round.", 340, y);
-        } else {
-            for (String line : lines) {
-                g.drawString(line, 340, y);
-                y += 42;
+        ArrayList<Card.DieRollEntry> rolls = (card != null) ? card.getLastDieRolls() : new ArrayList<>();
+        if (!rolls.isEmpty()) {
+            for (Card.DieRollEntry r : rolls) {
+                BufferedImage diceImg = loadImage("/" + r.iconKey + ".png");
+                if (diceImg != null) g.drawImage(diceImg, 340, y - 38, 54, 54, null);
+                g.setColor(Color.WHITE);
+                g.setFont(new Font("SansSerif", Font.PLAIN, 28));
+                g.drawString(r.summary, 415, y);
+                y += 68;
             }
+        } else {
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("SansSerif", Font.PLAIN, 28));
+            ArrayList<String> lines = (card != null) ? card.getLastStartActionLog() : new ArrayList<>();
+            if (lines.isEmpty()) g.drawString("Pre-round effects applied for this round.", 340, y);
+            else for (String line : lines) { g.drawString(line, 340, y); y += 42; }
         }
 
         g.setColor(new Color(235, 185, 55));
@@ -746,13 +675,11 @@ public class QuacksPanel extends JPanel implements MouseListener {
         g.drawString("START ROUND", 845, 826);
     }
 
-    private void drawPreRoundChoiceScreen(Graphics g) {
+    private void drawCardChoiceScreen(Graphics g, Card.PreRoundChoice choice, String headerSuffix) {
         g.setColor(new Color(28, 24, 36));
         g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-
         Card card = deck.getCurrentCard();
-        Card.PreRoundChoice choice = (card != null) ? card.getCurrentPreRoundChoice() : null;
-        String cardTitle = (card != null && card.getName() != null) ? card.getName() : "Pre-Round Choice";
+        String cardTitle = (card != null && card.getName() != null) ? card.getName() : "Card Choice";
         String prompt = (choice != null) ? choice.prompt : "Choose an option:";
         String opt1 = (choice != null) ? choice.optionA : "Option 1";
         String opt2 = (choice != null) ? choice.optionB : "Option 2";
@@ -760,33 +687,28 @@ public class QuacksPanel extends JPanel implements MouseListener {
 
         g.setColor(new Color(245, 200, 70));
         g.setFont(new Font("Serif", Font.BOLD, 46));
-        g.drawString(cardTitle + " - Choice", 290, 175);
-
+        g.drawString(cardTitle + " - " + headerSuffix, 290, 175);
         g.setColor(Color.WHITE);
         g.setFont(new Font("SansSerif", Font.BOLD, 32));
         g.drawString(prompt, 290, 265);
 
         g.setColor(new Color(75, 165, 115));
-        g.fillRoundRect(PRE_ROUND_OPT_1_BOX.x, PRE_ROUND_OPT_1_BOX.y,
-                PRE_ROUND_OPT_1_BOX.width, PRE_ROUND_OPT_1_BOX.height, 24, 24);
+        g.fillRoundRect(PRE_ROUND_OPT_1_BOX.x, PRE_ROUND_OPT_1_BOX.y, PRE_ROUND_OPT_1_BOX.width, PRE_ROUND_OPT_1_BOX.height, 24, 24);
         g.setColor(Color.WHITE);
         g.setFont(new Font("SansSerif", Font.BOLD, 24));
         g.drawString(opt1, PRE_ROUND_OPT_1_BOX.x + 28, PRE_ROUND_OPT_1_BOX.y + 92);
 
         g.setColor(new Color(75, 125, 185));
-        g.fillRoundRect(PRE_ROUND_OPT_2_BOX.x, PRE_ROUND_OPT_2_BOX.y,
-                PRE_ROUND_OPT_2_BOX.width, PRE_ROUND_OPT_2_BOX.height, 24, 24);
+        g.fillRoundRect(PRE_ROUND_OPT_2_BOX.x, PRE_ROUND_OPT_2_BOX.y, PRE_ROUND_OPT_2_BOX.width, PRE_ROUND_OPT_2_BOX.height, 24, 24);
         g.setColor(Color.WHITE);
         g.drawString(opt2, PRE_ROUND_OPT_2_BOX.x + 28, PRE_ROUND_OPT_2_BOX.y + 92);
 
         if (opt3 != null) {
             g.setColor(new Color(185, 130, 55));
-            g.fillRoundRect(PRE_ROUND_OPT_3_BOX.x, PRE_ROUND_OPT_3_BOX.y,
-                    PRE_ROUND_OPT_3_BOX.width, PRE_ROUND_OPT_3_BOX.height, 24, 24);
+            g.fillRoundRect(PRE_ROUND_OPT_3_BOX.x, PRE_ROUND_OPT_3_BOX.y, PRE_ROUND_OPT_3_BOX.width, PRE_ROUND_OPT_3_BOX.height, 24, 24);
             g.setColor(Color.WHITE);
             g.drawString(opt3, PRE_ROUND_OPT_3_BOX.x + 28, PRE_ROUND_OPT_3_BOX.y + 92);
         }
-
         if (statusMessage != null && !statusMessage.isEmpty()) {
             g.setColor(new Color(255, 235, 150));
             g.setFont(new Font("SansSerif", Font.PLAIN, 24));
@@ -797,275 +719,149 @@ public class QuacksPanel extends JPanel implements MouseListener {
     @Override
     public void paint(Graphics g) {
         super.paint(g);
-        if (g == null) {
-            return;
-        }
-
-        if ("RULES".equals(gameState)) {
-            drawRulesScreen(g);
-            return;
-        }
-
-        if ("START".equals(gameState)) {
-            drawStartScreen(g);
-            return;
-        }
-
+        if (g == null) return;
+        if ("RULES".equals(gameState)) { drawRulesScreen(g); return; }
+        if ("START".equals(gameState)) { drawStartScreen(g); return; }
         if ("PRE_ROUND_CHOICE".equals(gameState)) {
-            drawPreRoundChoiceScreen(g);
+            Card c = deck.getCurrentCard();
+            drawCardChoiceScreen(g, c != null ? c.getCurrentPreRoundChoice() : null, "Start of Round Choice");
             return;
         }
-
-        if ("PRE_ROUND_ACTION".equals(gameState)) {
-            drawPreRoundActionScreen(g);
+        if ("END_ROUND_CARD_CHOICE".equals(gameState)) {
+            Card c = deck.getCurrentCard();
+            drawCardChoiceScreen(g, c != null ? c.getCurrentEndRoundChoice() : null, "End of Round Choice");
             return;
         }
-
-        if ("GAME_OVER".equals(gameState)) {
-            drawGameOverScreen(g);
-            return;
-        }
-
+        if ("PRE_ROUND_ACTION".equals(gameState)) { drawPreRoundActionScreen(g); return; }
+        if ("GAME_OVER".equals(gameState)) { drawGameOverScreen(g); return; }
         if ("ROUND_OVER".equals(gameState)) {
-            g.setColor(new Color(35, 25, 20));
-            g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-            g.setColor(new Color(240, 195, 65));
-            g.setFont(new Font("Serif", Font.BOLD, 56));
+            g.setColor(new Color(35, 25, 20)); g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
+            g.setColor(new Color(240, 195, 65)); g.setFont(new Font("Serif", Font.BOLD, 56));
             g.drawString("ROUND OVER! click to continue", 530, 520);
             return;
         }
 
         int curW = Math.max(1, getWidth());
         int curH = Math.max(1, getHeight());
-
-        if ("SCOREBOARD".equals(gameState)) {
-            renderer.drawScoreboardScreen(g, scoreboardImage, players, scoreboard,
-                    turn.getCurrentRound(), SCOREBOARD_CONTINUE_BOX, PANEL_WIDTH, PANEL_HEIGHT, curW, curH);
-            return;
-        }
-
-        if ("SCORING".equals(gameState)) {
-            scoringUI.draw(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH, players, statusMessage);
-            return;
-        }
-
-        if ("EVALUATION".equals(gameState)) {
-            evaluationPhase.drawEvaluationOverview(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH);
-            return;
-        }
-
-        if ("EVAL_CHOICE".equals(gameState)) {
-            evaluationPhase.drawChoiceScreen(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH, statusMessage);
-            return;
-        }
-
-        if ("RUBY_CHOICE".equals(gameState) && currentRubyChoiceIdx < rubyChoiceQueue.size()) {
-            renderer.drawRubyChoiceScreen(g, players, rubyChoiceQueue.get(currentRubyChoiceIdx),
-                    RUBY_DROPLET_BOX, RUBY_FLASK_BOX, RUBY_SKIP_BOX, PANEL_WIDTH, PANEL_HEIGHT, curW, curH);
-            return;
-        }
-
-        if ("EXPLODED_CHOICE".equals(gameState) && currentExplodedChoiceIdx < explodedChoiceQueue.size()) {
-            renderer.drawExplodedChoiceScreen(g, players, explodedChoiceQueue.get(currentExplodedChoiceIdx),
-                    EXPLODED_VP_BOX, EXPLODED_SHOP_BOX, PANEL_WIDTH, PANEL_HEIGHT, curW, curH);
-            return;
-        }
-
-        if ("BUYING".equals(gameState)) {
-            buyingUI.draw(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH, players, activePlayer, statusMessage);
-            return;
-        }
+        if ("SCOREBOARD".equals(gameState)) { renderer.drawScoreboardScreen(g, scoreboardImage, players, scoreboard, turn.getCurrentRound(), SCOREBOARD_CONTINUE_BOX, PANEL_WIDTH, PANEL_HEIGHT, curW, curH); return; }
+        if ("SCORING".equals(gameState)) { scoringUI.draw(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH, players, statusMessage); return; }
+        if ("EVALUATION".equals(gameState)) { evaluationPhase.drawEvaluationOverview(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH); return; }
+        if ("EVAL_CHOICE".equals(gameState)) { evaluationPhase.drawChoiceScreen(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH, statusMessage); return; }
+        if ("RUBY_CHOICE".equals(gameState) && currentRubyChoiceIdx < rubyChoiceQueue.size()) { renderer.drawRubyChoiceScreen(g, players, rubyChoiceQueue.get(currentRubyChoiceIdx), RUBY_DROPLET_BOX, RUBY_FLASK_BOX, RUBY_SKIP_BOX, PANEL_WIDTH, PANEL_HEIGHT, curW, curH); return; }
+        if ("EXPLODED_CHOICE".equals(gameState) && currentExplodedChoiceIdx < explodedChoiceQueue.size()) { renderer.drawExplodedChoiceScreen(g, players, explodedChoiceQueue.get(currentExplodedChoiceIdx), EXPLODED_VP_BOX, EXPLODED_SHOP_BOX, PANEL_WIDTH, PANEL_HEIGHT, curW, curH); return; }
+        if ("BUYING".equals(gameState)) { buyingUI.draw(g, PANEL_WIDTH, PANEL_HEIGHT, curW, curH, players, activePlayer, statusMessage); return; }
 
         renderer.drawPlayerPotCards(g, players, gameState, activePlayer, playerFinishedRound, statusMessage);
-
-        g.setColor(new Color(228, 205, 162));
-        g.fillRect(1510, 0, 410, PANEL_HEIGHT);
-
-        g.setColor(Color.BLACK);
-        g.setFont(new Font("SansSerif", Font.BOLD, 54));
-        g.drawString("?", 1850, 70);
-
+        g.setColor(new Color(228, 205, 162)); g.fillRect(1510, 0, 410, PANEL_HEIGHT);
+        g.setColor(Color.BLACK); g.setFont(new Font("SansSerif", Font.BOLD, 54)); g.drawString("?", 1850, 70);
         turn.drawIndicator(g, 1575, 120);
         deck.drawDeck(g);
-
         drawRightSidebarControls(g);
         redChipManager.drawPlayerRedChips(g, activePlayer, gameState);
-
-        if (viewingCard && deck.getCurrentCard() != null) {
-            deck.getCurrentCard().drawCard(g, true);
-        }
-
+        if (viewingCard && deck.getCurrentCard() != null) deck.getCurrentCard().drawCard(g, true);
         if (statusMessage != null && !statusMessage.isEmpty()) {
-            g.setColor(new Color(35, 25, 15));
-            g.setFont(new Font("SansSerif", Font.BOLD, 20));
-            g.drawString(statusMessage, 1530, 960);
+            g.setColor(new Color(35, 25, 15)); g.setFont(new Font("SansSerif", Font.BOLD, 20)); g.drawString(statusMessage, 1530, 960);
         }
     }
 
     private void drawStartScreen(Graphics g) {
-        if (startScreenImage != null) {
-            g.drawImage(startScreenImage, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, null);
-        } else {
-            g.setColor(new Color(45, 32, 55));
-            g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-            g.setColor(new Color(245, 200, 70));
-            g.setFont(new Font("Serif", Font.BOLD, 64));
-            g.drawString("The Quacks of Quedlinburg", 540, 340);
-        }
-
-        g.setColor(new Color(235, 185, 55));
-        g.fillRoundRect(760, 720, 400, 110, 30, 30);
-        g.setColor(Color.BLACK);
-        g.setFont(new Font("Serif", Font.BOLD, 36));
-        g.drawString("CLICK TO START", 815, 788);
-
-        g.setColor(Color.BLACK);
-        g.setFont(new Font("SansSerif", Font.BOLD, 54));
-        g.drawString("?", 1850, 70);
+        if (startScreenImage != null) g.drawImage(startScreenImage, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, null);
+        else { g.setColor(new Color(45, 32, 55)); g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT); g.setColor(new Color(245, 200, 70)); g.setFont(new Font("Serif", Font.BOLD, 64)); g.drawString("The Quacks of Quedlinburg", 540, 340); }
+        g.setColor(new Color(235, 185, 55)); g.fillRoundRect(760, 720, 400, 110, 30, 30);
+        g.setColor(Color.BLACK); g.setFont(new Font("Serif", Font.BOLD, 36)); g.drawString("CLICK TO START", 815, 788);
+        g.setFont(new Font("SansSerif", Font.BOLD, 54)); g.drawString("?", 1850, 70);
     }
 
     private void drawRulesScreen(Graphics g) {
         int idx = Math.max(0, Math.min(2, rulesPage - 1));
-        if (rulesImages != null && rulesImages[idx] != null) {
-            g.drawImage(rulesImages[idx], 0, 0, PANEL_WIDTH, PANEL_HEIGHT, null);
-        } else {
-            g.setColor(new Color(235, 215, 175));
-            g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-            g.setColor(Color.BLACK);
-            g.setFont(new Font("Serif", Font.BOLD, 42));
-            g.drawString("Rules - Page " + rulesPage + " of 3 (Click to continue)", 520, 200);
-        }
+        if (rulesImages != null && rulesImages[idx] != null) g.drawImage(rulesImages[idx], 0, 0, PANEL_WIDTH, PANEL_HEIGHT, null);
+        else { g.setColor(new Color(235, 215, 175)); g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT); g.setColor(Color.BLACK); g.setFont(new Font("Serif", Font.BOLD, 42)); g.drawString("Rules - Page " + rulesPage + " of 3 (Click to continue)", 520, 200); }
     }
 
     private void drawRightSidebarControls(Graphics g) {
         g.setFont(new Font("SansSerif", Font.BOLD, 26));
         if ("ROUND".equals(gameState)) {
             renderer.drawPillButton(g, 1545, 310, 150, 110, "Stir");
-            if (countActiveBrewers() > 1) {
-                renderer.drawPillButton(g, 1725, 310, 150, 110, "Wait");
-            }
+            if (countActiveBrewers() > 1) renderer.drawPillButton(g, 1725, 310, 150, 110, "Wait");
             renderer.drawPillButton(g, 1545, 450, 150, 110, "Finish");
             Pot p = players[activePlayer - 1].getPot();
-            if (p.isFlaskFull() && p.getLastDrawnChip() != null) {
-                renderer.drawPillButton(g, 1725, 450, 150, 110, "Flask");
-            }
-        } else if ("BUYING".equals(gameState)) {
-            renderer.drawPillButton(g, 810, 25, 300, 75, "Finish buying");
-        } else if ("RUBY_BUYING".equals(gameState)) {
-            renderer.drawPillButton(g, 1560, 400, 310, 95, "Increase droplet");
-            renderer.drawPillButton(g, 1560, 520, 310, 95, "Refill Flask");
-            renderer.drawPillButton(g, 1560, 640, 310, 95, "No purchase");
-        } else if ("DAY_9_EXCHANGE".equals(gameState)) {
-            renderer.drawPillButton(g, 1560, 400, 310, 95, "2 Rubies -> 1 VP");
-            renderer.drawPillButton(g, 1560, 640, 310, 95, "5 Coins -> 1 VP");
-        } else if ("NEXT_DAY".equals(gameState)) {
-            renderer.drawPillButton(g, 1565, 440, 270, 105, "Next Day");
-        }
+            if (p.isFlaskFull() && p.getLastDrawnChip() != null) renderer.drawPillButton(g, 1725, 450, 150, 110, "Flask");
+        } else if ("BUYING".equals(gameState)) renderer.drawPillButton(g, 810, 25, 300, 75, "Finish buying");
+        else if ("RUBY_BUYING".equals(gameState)) { renderer.drawPillButton(g, 1560, 400, 310, 95, "Increase droplet"); renderer.drawPillButton(g, 1560, 520, 310, 95, "Refill Flask"); renderer.drawPillButton(g, 1560, 640, 310, 95, "No purchase"); }
+        else if ("DAY_9_EXCHANGE".equals(gameState)) { renderer.drawPillButton(g, 1560, 400, 310, 95, "2 Rubies -> 1 VP"); renderer.drawPillButton(g, 1560, 640, 310, 95, "5 Coins -> 1 VP"); }
+        else if ("NEXT_DAY".equals(gameState)) renderer.drawPillButton(g, 1565, 440, 270, 105, "Next Day");
     }
 
     private void drawGameOverScreen(Graphics g) {
-        g.setColor(new Color(30, 22, 28));
-        g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-
+        g.setColor(new Color(30, 22, 28)); g.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
         int bestScore = -1;
         ArrayList<Integer> winners = new ArrayList<>();
         for (int i = 0; i < NUM_PLAYERS; i++) {
             int s = players[i].getPlayerScore();
-            if (s > bestScore) {
-                bestScore = s;
-                winners.clear();
-                winners.add(i + 1);
-            } else if (s == bestScore) {
-                winners.add(i + 1);
-            }
+            if (s > bestScore) { bestScore = s; winners.clear(); winners.add(i + 1); }
+            else if (s == bestScore) winners.add(i + 1);
         }
-
-        g.setColor(new Color(245, 200, 70));
-        g.setFont(new Font("Serif", Font.BOLD, 60));
-        String headline = (winners.size() > 1)
-                ? "Tie!"
-                : "Player " + winners.get(0) + " wins the game!";
-        g.drawString(headline, 580, 280);
-
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("SansSerif", Font.BOLD, 34));
-        for (int i = 0; i < NUM_PLAYERS; i++) {
-            g.drawString("Player " + (i + 1) + ": " + players[i].getPlayerScore() + " pts", 760, 400 + i * 55);
-        }
+        g.setColor(new Color(245, 200, 70)); g.setFont(new Font("Serif", Font.BOLD, 60));
+        g.drawString(winners.size() > 1 ? "Tie!" : "Player " + winners.get(0) + " wins the game!", 580, 280);
+        g.setColor(Color.WHITE); g.setFont(new Font("SansSerif", Font.BOLD, 34));
+        for (int i = 0; i < NUM_PLAYERS; i++) g.drawString("Player " + (i + 1) + ": " + players[i].getPlayerScore() + " pts", 760, 400 + i * 55);
     }
 
     @Override
     public void mouseClicked(MouseEvent e) {
-        if (e == null) {
-            return;
-        }
-
+        if (e == null) return;
         int curW = Math.max(1, getWidth());
         int curH = Math.max(1, getHeight());
         int mx = (int) Math.round(e.getX() * (PANEL_WIDTH / (double) curW));
         int my = (int) Math.round(e.getY() * (PANEL_HEIGHT / (double) curH));
-        System.out.println(mx + ", " + my);
 
-        if ("RULES".equals(gameState)) {
-            if (rulesPage < 3) {
-                rulesPage++;
-            } else {
-                gameState = previousStateBeforeRules;
-            }
-            repaint();
-            return;
-        }
-
-        if (viewingCard) {
-            enterPreRoundCardFlow(deck.getCurrentCard());
-            return;
-        }
+        if ("RULES".equals(gameState)) { if (rulesPage < 3) rulesPage++; else gameState = previousStateBeforeRules; repaint(); return; }
+        if (viewingCard) { enterPreRoundCardFlow(deck.getCurrentCard()); return; }
 
         if ("PRE_ROUND_CHOICE".equals(gameState)) {
             Card card = deck.getCurrentCard();
             Card.PreRoundChoice choice = (card != null) ? card.getCurrentPreRoundChoice() : null;
-            int chosenSlot = 0;
-            if (PRE_ROUND_OPT_1_BOX.contains(mx, my)) {
-                chosenSlot = 1;
-            } else if (PRE_ROUND_OPT_2_BOX.contains(mx, my)) {
-                chosenSlot = 2;
-            } else if (choice != null && choice.optionC != null && PRE_ROUND_OPT_3_BOX.contains(mx, my)) {
-                chosenSlot = 3;
-            }
-
+            int chosenSlot = PRE_ROUND_OPT_1_BOX.contains(mx, my) ? 1 : PRE_ROUND_OPT_2_BOX.contains(mx, my) ? 2
+                    : (choice != null && choice.optionC != null && PRE_ROUND_OPT_3_BOX.contains(mx, my)) ? 3 : 0;
             if (chosenSlot > 0 && card != null) {
                 statusMessage = card.applyPreRoundChoice(chosenSlot, players, scoreboard);
                 tracker.syncFromGame(players);
                 if (card.hasPendingPreRoundChoices()) {
-                    Card.PreRoundChoice nextChoice = card.getCurrentPreRoundChoice();
-                    if (nextChoice != null) {
-                        activePlayer = nextChoice.playerIndex + 1;
-                        turn.setCurrentTurn(activePlayer);
-                    }
+                    Card.PreRoundChoice next = card.getCurrentPreRoundChoice();
+                    if (next != null) { activePlayer = next.playerIndex + 1; turn.setCurrentTurn(activePlayer); }
                     repaint();
-                } else {
-                    activePlayer = 1;
-                    turn.setCurrentTurn(1);
-                    gameState = card.hasPreRoundActionSummary() ? "PRE_ROUND_ACTION" : "ROUND";
+                } else { activePlayer = 1; turn.setCurrentTurn(1); gameState = card.hasPreRoundActionSummary() ? "PRE_ROUND_ACTION" : "ROUND"; repaint(); }
+            }
+            return;
+        }
+
+        if ("END_ROUND_CARD_CHOICE".equals(gameState)) {
+            Card card = deck.getCurrentCard();
+            Card.PreRoundChoice choice = (card != null) ? card.getCurrentEndRoundChoice() : null;
+            int chosenSlot = PRE_ROUND_OPT_1_BOX.contains(mx, my) ? 1 : PRE_ROUND_OPT_2_BOX.contains(mx, my) ? 2
+                    : (choice != null && choice.optionC != null && PRE_ROUND_OPT_3_BOX.contains(mx, my)) ? 3 : 0;
+            if (chosenSlot > 0 && card != null) {
+                statusMessage = card.applyEndRoundChoice(chosenSlot, players, scoreboard);
+                tracker.syncFromGame(players);
+                if (card.hasPendingEndRoundChoices()) {
+                    Card.PreRoundChoice next = card.getCurrentEndRoundChoice();
+                    if (next != null) { activePlayer = next.playerIndex + 1; turn.setCurrentTurn(activePlayer); }
                     repaint();
-                }
+                } else if (!explodedChoiceQueue.isEmpty() && currentExplodedChoiceIdx < explodedChoiceQueue.size()) {
+                    showScoreboardBefore(AfterScoreboardAction.TO_EXPLODED_CHOICE);
+                } else showScoreboardBefore(AfterScoreboardAction.TO_BUYING_OR_DAY9);
             }
             return;
         }
 
         if ("PRE_ROUND_ACTION".equals(gameState)) {
-            if (PRE_ROUND_ACTION_CONTINUE_BOX.contains(mx, my)
-                    || (mx >= 280 && mx <= 1640 && my >= 120 && my <= 900)) {
-                activePlayer = 1;
-                turn.setCurrentTurn(1);
-                gameState = "ROUND";
-                repaint();
+            if (PRE_ROUND_ACTION_CONTINUE_BOX.contains(mx, my) || (mx >= 280 && mx <= 1640 && my >= 120 && my <= 900)) {
+                activePlayer = 1; turn.setCurrentTurn(1); gameState = "ROUND"; repaint();
             }
             return;
         }
 
-        if ("ROUND".equals(gameState) && !playerFinishedRound[activePlayer - 1]
-                && !players[activePlayer - 1].getPot().potExploded()) {
+        if ("ROUND".equals(gameState) && !playerFinishedRound[activePlayer - 1] && !players[activePlayer - 1].getPot().potExploded()) {
             int clickedRedSlot = redChipManager.findClickedSlot(activePlayer, mx, my);
             if (clickedRedSlot >= 0) {
                 IngredientChip usedRed = redChipManager.removeRedChipAt(activePlayer, clickedRedSlot);
@@ -1073,237 +869,101 @@ public class QuacksPanel extends JPanel implements MouseListener {
                     Player current = players[activePlayer - 1];
                     String effectNote = current.getPot().placeChipWithBookEffects(usedRed);
                     tracker.syncFromGame(players);
-                    if (current.getPot().potExploded()) {
-                        statusMessage = statusWithPlayer(activePlayer,
-                                "Player " + activePlayer + " placed saved Red (" + usedRed.getVal()
-                                        + ") and EXPLODED!" + effectNote);
-                    } else {
-                        statusMessage = statusWithPlayer(activePlayer,
-                                "Player " + activePlayer + " placed saved Red (" + usedRed.getVal()
-                                        + ") onto pot." + effectNote);
-                    }
+                    statusMessage = statusWithPlayer(activePlayer, "Player " + activePlayer + " placed saved Red (" + usedRed.getVal() + ")"
+                            + (current.getPot().potExploded() ? " and EXPLODED!" : " onto pot.") + effectNote);
                     advanceToNextBrewerOrEndRound();
                 }
                 return;
             }
         }
 
-        if ("ROUND_OVER".equals(gameState)) {
-            enterScoringPhase();
-            return;
-        }
-
+        if ("ROUND_OVER".equals(gameState)) { enterScoringPhase(); return; }
         if ("SCOREBOARD".equals(gameState)) {
-            if (mx >= 1840 && mx <= 1900 && my >= 15 && my <= 85) {
-                displayRules();
-                return;
-            }
-            if (SCOREBOARD_CONTINUE_BOX.contains(mx, my)) {
-                proceedFromScoreboard();
-            }
+            if (mx >= 1840 && mx <= 1900 && my >= 15 && my <= 85) { displayRules(); return; }
+            if (SCOREBOARD_CONTINUE_BOX.contains(mx, my)) proceedFromScoreboard();
             return;
         }
-
         if ("SCORING".equals(gameState)) {
-            if (mx >= 1840 && mx <= 1900 && my >= 15 && my <= 85) {
-                displayRules();
-                return;
-            }
+            if (mx >= 1840 && mx <= 1900 && my >= 15 && my <= 85) { displayRules(); return; }
             if (ScoringPhaseUI.ROLL_DICE_BOX.contains(mx, my)) {
                 String[] msg = new String[1];
-                boolean doneRollingAllLeaders = scoringUI.rollDiceForCurrentLeader(players, scoreboard, msg);
+                boolean done = scoringUI.rollDiceForCurrentLeader(players, scoreboard, msg);
                 statusMessage = msg[0];
-                if (doneRollingAllLeaders) {
-                    runEvaluationThenScoring();
-                } else {
-                    activePlayer = scoringUI.getCurrentLeaderPlayerNum();
-                    turn.setCurrentTurn(activePlayer);
-                    repaint();
-                }
+                if (done) runEvaluationThenScoring();
+                else { activePlayer = scoringUI.getCurrentLeaderPlayerNum(); turn.setCurrentTurn(activePlayer); repaint(); }
                 return;
             }
-            if (ScoringPhaseUI.CONTINUE_TO_BUYING_BOX.contains(mx, my)) {
-                runEvaluationThenScoring();
-                return;
-            }
+            if (ScoringPhaseUI.CONTINUE_TO_BUYING_BOX.contains(mx, my)) { runEvaluationThenScoring(); return; }
             return;
         }
-
         if ("EVALUATION".equals(gameState)) {
-            if (EvaluationPhase.CONTINUE_EVAL_BOX.contains(mx, my)
-                    || (mx >= 300 && mx <= 1620 && my >= 160 && my <= 900)) {
-                continueAfterEvaluationScreen();
-            }
+            if (EvaluationPhase.CONTINUE_EVAL_BOX.contains(mx, my) || (mx >= 300 && mx <= 1620 && my >= 160 && my <= 900)) continueAfterEvaluationScreen();
             return;
         }
-
         if ("EVAL_CHOICE".equals(gameState)) {
-            boolean clickedLeft =
-                    EvaluationPhase.OPTION_LEFT_BOX.contains(mx, my);
-            boolean clickedRight =
-                    EvaluationPhase.OPTION_RIGHT_BOX.contains(mx, my);
-
-            if (clickedLeft || clickedRight) {
-                statusMessage = evaluationPhase.applyChoice(
-                        clickedLeft, players, scoreboard);
-
-                if (evaluationPhase.hasPendingChoices()) {
-                    activePlayer =
-                            evaluationPhase.getCurrentChoicePlayerNum();
-                    turn.setCurrentTurn(activePlayer);
-                    repaint();
-                } else {
-                    endRound();
-                }
+            boolean left = EvaluationPhase.OPTION_LEFT_BOX.contains(mx, my), right = EvaluationPhase.OPTION_RIGHT_BOX.contains(mx, my);
+            if (left || right) {
+                statusMessage = evaluationPhase.applyChoice(left, players, scoreboard);
+                if (evaluationPhase.hasPendingChoices()) { activePlayer = evaluationPhase.getCurrentChoicePlayerNum(); turn.setCurrentTurn(activePlayer); repaint(); }
+                else endRound();
             }
             return;
         }
-
         if ("RUBY_CHOICE".equals(gameState)) {
-            boolean choseDroplet =
-                    RUBY_DROPLET_BOX.contains(mx, my);
-            boolean choseFlask =
-                    RUBY_FLASK_BOX.contains(mx, my);
-            boolean choseSkip =
-                    RUBY_SKIP_BOX.contains(mx, my);
-
-            if (choseDroplet || choseFlask || choseSkip) {
+            boolean d = RUBY_DROPLET_BOX.contains(mx, my), f = RUBY_FLASK_BOX.contains(mx, my), s = RUBY_SKIP_BOX.contains(mx, my);
+            if (d || f || s) {
                 int pNum = rubyChoiceQueue.get(currentRubyChoiceIdx);
-                Player rubyPlayer = players[pNum - 1];
-
-                if (choseDroplet) {
-                    if (rubyPlayer.buyDroplet()) {
-                        statusMessage = "Player " + pNum
-                                + " spent 2 rubies; droplet is now "
-                                + tracker.getDroplets(players, pNum) + ".";
-                    } else {
-                        statusMessage = "Player " + pNum
-                                + " could not advance droplet "
-                                + "(insufficient rubies or at track end).";
-                    }
-                } else if (choseFlask) {
-                    if (rubyPlayer.buyFlask()) {
-                        statusMessage = "Player " + pNum
-                                + " spent 2 rubies to refill flask.";
-                    } else {
-                        statusMessage = "Player " + pNum
-                                + " could not refill flask "
-                                + "(already full or insufficient rubies).";
-                    }
-                } else {
-                    statusMessage = "Player " + pNum
-                            + " kept their rubies.";
-                }
-
+                Player rp = players[pNum - 1];
+                if (d) statusMessage = rp.buyDroplet() ? "Player " + pNum + " spent 2 rubies; droplet is now " + tracker.getDroplets(players, pNum) + "." : "Player " + pNum + " could not advance droplet.";
+                else if (f) statusMessage = rp.buyFlask() ? "Player " + pNum + " spent 2 rubies to refill flask." : "Player " + pNum + " could not refill flask.";
+                else statusMessage = "Player " + pNum + " kept their rubies.";
                 tracker.syncFromGame(players);
-
                 currentRubyChoiceIdx++;
-
-                if (currentRubyChoiceIdx < rubyChoiceQueue.size()) {
-                    activePlayer =
-                            rubyChoiceQueue.get(currentRubyChoiceIdx);
-                    turn.setCurrentTurn(activePlayer);
-                    repaint();
-                } else {
-                    finishPostBuyingRubyPhase();
-                }
+                if (currentRubyChoiceIdx < rubyChoiceQueue.size()) { activePlayer = rubyChoiceQueue.get(currentRubyChoiceIdx); turn.setCurrentTurn(activePlayer); repaint(); }
+                else finishPostBuyingRubyPhase();
             }
             return;
         }
-
         if ("EXPLODED_CHOICE".equals(gameState)) {
-            boolean choseVP = EXPLODED_VP_BOX.contains(mx, my);
-            boolean choseShop = EXPLODED_SHOP_BOX.contains(mx, my);
-
-            if (choseVP || choseShop) {
-                int pNum =
-                        explodedChoiceQueue.get(currentExplodedChoiceIdx);
+            boolean vp = EXPLODED_VP_BOX.contains(mx, my), shop = EXPLODED_SHOP_BOX.contains(mx, my);
+            if (vp || shop) {
+                int pNum = explodedChoiceQueue.get(currentExplodedChoiceIdx);
                 Pot pot = players[pNum - 1].getPot();
-
-                int afterLastChipPos =
-                        tracker.getFinalChipPotPosition(pot);
-
-                int vpReward = afterLastChipPos > 0
-                        ? pot.getVictoryPointsAt(afterLastChipPos)
-                        : 0;
-
-                if (choseVP) {
-                    players[pNum - 1].addPoints(vpReward);
-                    scoreboard.addPoints(pNum, vpReward);
-                    canPlayerShop[pNum - 1] = false;
-
-                    statusMessage = "Player " + pNum
-                            + " chose +" + vpReward
-                            + " VP and cannot shop.";
-                } else {
-                    canPlayerShop[pNum - 1] = true;
-                    statusMessage = "Player " + pNum
-                            + " chose to shop (no pot VP).";
-                }
-
+                int pos = tracker.getFinalChipPotPosition(pot);
+                int vpReward = pos > 0 ? pot.getVictoryPointsAt(pos) : 0;
+                if (vp) { players[pNum - 1].addPoints(vpReward); scoreboard.addPoints(pNum, vpReward); canPlayerShop[pNum - 1] = false; statusMessage = "Player " + pNum + " chose +" + vpReward + " VP and cannot shop."; }
+                else { canPlayerShop[pNum - 1] = true; statusMessage = "Player " + pNum + " chose to shop (no pot VP)."; }
                 currentExplodedChoiceIdx++;
-
-                if (currentExplodedChoiceIdx
-                        < explodedChoiceQueue.size()) {
-                    activePlayer =
-                            explodedChoiceQueue.get(currentExplodedChoiceIdx);
-                    turn.setCurrentTurn(activePlayer);
-                    repaint();
-                } else {
-                    enterBuyingPhaseOrDay9();
-                }
+                if (currentExplodedChoiceIdx < explodedChoiceQueue.size()) { activePlayer = explodedChoiceQueue.get(currentExplodedChoiceIdx); turn.setCurrentTurn(activePlayer); repaint(); }
+                else enterBuyingPhaseOrDay9();
             }
             return;
         }
-
         if ("BUYING".equals(gameState)) {
-            if (mx >= 1840 && mx <= 1900
-                    && my >= 15 && my <= 85) {
-                displayRules();
-                return;
-            }
-
-            if (BuyingPhaseUI.FINISH_BUYING_BOX.contains(mx, my)) {
-                handleActionCommand("FINISH_BUYING");
-                return;
-            }
-
-            BuyingPhaseUI.ShopOffer clickedOffer =
-                    buyingUI.findOfferAt(mx, my);
-
-            if (clickedOffer != null) {
-                Player currentPlayer = players[activePlayer - 1];
-
-                statusMessage = buyingUI.tryBuyOffer(
-                        clickedOffer,
-                        currentPlayer,
-                        currentPlayer.getBag(),
-                        activePlayer,
-                        turn.getCurrentRound());
-
+            if (mx >= 1840 && mx <= 1900 && my >= 15 && my <= 85) { displayRules(); return; }
+            if (BuyingPhaseUI.FINISH_BUYING_BOX.contains(mx, my)) { handleActionCommand("FINISH_BUYING"); return; }
+            BuyingPhaseUI.ShopOffer offer = buyingUI.findOfferAt(mx, my);
+            if (offer != null) {
+                Player cp = players[activePlayer - 1];
+                statusMessage = buyingUI.tryBuyOffer(offer, cp, cp.getBag(), activePlayer, turn.getCurrentRound());
                 tracker.syncFromGame(players);
                 repaint();
                 return;
             }
         }
-
         Buttons btn = new Buttons(mx, my, gameState);
         handleActionCommand(btn.action());
     }
 
-    @Override
-    public void mousePressed(MouseEvent e) {
-    }
-
-    @Override
-    public void mouseReleased(MouseEvent e) {
-    }
-
-    @Override
-    public void mouseEntered(MouseEvent e) {
-    }
-
-    @Override
-    public void mouseExited(MouseEvent e) {
-    }
+    @Override public void mousePressed(MouseEvent e) { }
+    @Override public void mouseReleased(MouseEvent e) { }
+    @Override public void mouseEntered(MouseEvent e) { }
+    @Override public void mouseExited(MouseEvent e) { }
 }
+
+
+
+
+
+
+
